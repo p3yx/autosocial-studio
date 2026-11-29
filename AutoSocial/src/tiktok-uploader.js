@@ -69,9 +69,9 @@ async function setCaption(page, caption) {
 
     try {
       await target.click({ timeout: 8000 });
-      await page.keyboard.press("Control+A");
-      await page.keyboard.press("Delete");
-      await target.type(caption, { delay: 10 });
+      // fill() menulis seluruh teks sekaligus; type() bisa terputus saat
+      // TikTok me-render ulang halaman sehingga caption setengah terisi.
+      await target.fill(caption, { timeout: 10000 });
       return;
     } catch {
       // Try the next candidate selector.
@@ -1223,6 +1223,7 @@ async function uploadVideo({ videoPath, caption, source, accountId }) {
     await gotoUploadPage(page);
     await setVideoFile(page, absoluteVideoPath);
     await waitForUploadReady(page);
+    await dismissCaptionOverlays(page);
     await setCaption(page, caption || config.defaultCaption);
     await addDefaultSound(page, source).catch((error) => {
       console.log(`Sound step failed softly: ${error.message}`);
