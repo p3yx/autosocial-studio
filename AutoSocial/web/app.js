@@ -1784,12 +1784,12 @@ const UI = {
           const hasCaption = typeof video === "object" && video.hasCaption;
           return `
       <div class="queue-item">
-        <div style="display:flex; align-items:center; gap:10px;">
+        <div class="queue-item-main">
           <i class="ph ph-file-video" style="font-size:20px;"></i>
           <span>${escapeHtml(videoName)}</span>
           ${hasCaption ? '<span class="status-badge" style="background:rgba(255,255,255,0.1); color:#ccc; border:1px solid #444; margin-left:8px;"><i class="ph ph-text-align-left"></i> Caption</span>' : ''}
         </div>
-        <div style="display:flex; align-items:center; gap:8px;">
+        <div class="queue-item-actions">
           <span class="status-badge active">Pending</span>
           <button class="control-btn-small danger" data-queue-delete data-name="${escapeHtml(videoName)}" title="Hapus video pending">
             <i class="ph ph-trash"></i> Hapus
@@ -1888,12 +1888,12 @@ const UI = {
           const hasCaption = typeof video === "object" && video.hasCaption;
           return `
       <div class="queue-item">
-        <div style="display:flex; align-items:center; gap:10px;">
+        <div class="queue-item-main">
           <i class="ph ph-file-video" style="font-size:20px;"></i>
           <span>${escapeHtml(videoName)}</span>
           ${hasCaption ? '<span class="status-badge" style="background:rgba(255,255,255,0.1); color:#ccc; border:1px solid #444; margin-left:8px;"><i class="ph ph-text-align-left"></i> Caption</span>' : ''}
         </div>
-        <div style="display:flex; align-items:center; gap:8px;">
+        <div class="queue-item-actions">
           <span class="status-badge active">Pending</span>
           <button class="control-btn-small danger" data-queue-delete data-name="${escapeHtml(videoName)}" title="Hapus video pending">
             <i class="ph ph-trash"></i> Hapus
@@ -1965,12 +1965,12 @@ const UI = {
           const hasCaption = typeof video === "object" && video.hasCaption;
           return `
       <div class="queue-item">
-        <div style="display:flex; align-items:center; gap:10px;">
+        <div class="queue-item-main">
           <i class="ph ph-file-video" style="font-size:20px;"></i>
           <span>${escapeHtml(videoName)}</span>
           ${hasCaption ? '<span class="status-badge" style="background:rgba(255,255,255,0.1); color:#ccc; border:1px solid #444; margin-left:8px;"><i class="ph ph-text-align-left"></i> Caption</span>' : ''}
         </div>
-        <div style="display:flex; align-items:center; gap:8px;">
+        <div class="queue-item-actions">
           <span class="status-badge active">Pending</span>
           <button class="control-btn-small danger" data-queue-delete data-name="${escapeHtml(videoName)}" title="Hapus video pending">
             <i class="ph ph-trash"></i> Hapus

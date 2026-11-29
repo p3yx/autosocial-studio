@@ -959,9 +959,29 @@ textarea.control-input {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 12px;
   background: var(--bg-app);
   border-radius: 8px;
+}
+
+.queue-item-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.queue-item-main > span:first-of-type {
+  overflow-wrap: anywhere;
+}
+
+.queue-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
 }
 
 .queue-meta {
@@ -1284,6 +1304,20 @@ textarea.control-input {
   .data-table td:last-child button {
     display: inline-flex;
     margin: 0 6px 6px 0;
+  }
+
+  .queue-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .queue-item-main {
+    width: 100%;
+  }
+
+  .queue-item-actions {
+    width: 100%;
+    justify-content: flex-end;
   }
 
   .ad-settings-grid {
