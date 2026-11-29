@@ -1,6 +1,11 @@
 const path = require("path");
+const os = require("os");
 const fs = require("fs/promises");
+const { execFile } = require("child_process");
+const { promisify } = require("util");
 const { chromium } = require("playwright");
+
+const execFileAsync = promisify(execFile);
 const { config } = require("./config");
 const uiLabels = require("./platform-ui-labels");
 const {
@@ -367,15 +372,57 @@ async function waitForPostConfirmation(page, startedUrl) {
   return { ok: false, reason: "No reliable Instagram post confirmation within timeout." };
 }
 
+async function normalizeForReels(videoPath) {
+  const output = path.join(
+    os.tmpdir(),
+    `autosocial-reel-${Date.now()}-${path.basename(videoPath)}`
+  );
+  await execFileAsync(
+    "ffmpeg",
+    [
+      "-y",
+      "-i",
+      videoPath,
+      "-vf",
+      "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,format=yuv420p",
+      "-c:v",
+      "libx264",
+      "-profile:v",
+      "high",
+      "-pix_fmt",
+      "yuv420p",
+      "-color_range",
+      "tv",
+      "-r",
+      "30",
+      "-preset",
+      "veryfast",
+      "-crf",
+      "20",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "192k",
+      "-movflags",
+      "+faststart",
+      output,
+    ],
+    { windowsHide: true, timeout: 300000 }
+  );
+  return output;
+}
+
 async function uploadVideo({ videoPath, caption, accountId }) {
   const absoluteVideoPath = path.resolve(videoPath);
   const context = await openPersistentContext(accountId);
   const page = context.pages()[0] || (await context.newPage());
   let closeHoldMs = 0;
+  let normalizedPath = "";
 
   try {
     await gotoUploadPage(page);
-    await setVideoFile(page, absoluteVideoPath);
+    normalizedPath = await normalizeForReels(absoluteVideoPath);
+    await setVideoFile(page, normalizedPath);
     await page.waitForTimeout(Math.max(config.postDelayMs, 5000));
     await dismissCaptionOverlays(page);
     await clickNextButtons(page);
@@ -422,6 +469,9 @@ async function uploadVideo({ videoPath, caption, accountId }) {
       await page.waitForTimeout(closeHoldMs).catch(() => { });
     }
     await context.close();
+    if (normalizedPath) {
+      await fs.unlink(normalizedPath).catch(() => { });
+    }
   }
 }
 
