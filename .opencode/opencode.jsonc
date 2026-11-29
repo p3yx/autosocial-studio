@@ -1,0 +1,20 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "autosocial": {
+        "type": "local",
+        "command": [
+          "node",
+          "D:\\video-konten\\autosocial\\index.js"
+        ],
+        "cwd": "D:\\video-konten\\autosocial",
+        "environment": {
+          "AUTOSOCIAL_URL": "http://127.0.0.1:3001",
+          "AUTOSOCIAL_ROOT": "D:\\video-konten\\autosocial\\AutoSocial"
+        },
+        "protocol": "legacy"
+      }
+    }
+  }
+}

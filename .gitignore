@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Local config and credentials
+.env
+.env.*
+!.env.example
+
+# Browser sessions / cookies
+.profiles/
+
+# Runtime queue data
+queue/
+
+# Logs created by start-dashboard.ps1
+dashboard.log
+dashboard.err.log
+
+# OS / editor clutter
+Thumbs.db
+.DS_Store
+*.tmp
