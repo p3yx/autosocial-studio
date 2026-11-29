@@ -150,6 +150,8 @@ async function ensureCreateFlowInput(page) {
   const createPattern = uiLabels.pattern("create");
   const postFormatPattern = uiLabels.pattern("instagramPostFormat", "instagramReelFormat");
   const createEntryPoints = [
+    page.locator('svg[aria-label="New post"]').locator(".."),
+    page.locator('[aria-label="New post"]'),
     page.getByRole("link", { name: createPattern }),
     page.getByRole("button", { name: createPattern }),
     page.locator('a[href*="/create"]').filter({ hasText: createPattern }),

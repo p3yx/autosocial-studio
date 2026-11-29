@@ -1,6 +1,6 @@
 // Localized third-party platform labels used only for browser automation selectors.
 const LABELS = {
-  create: ["create", "buat", "erstellen"],
+  create: ["create", "new post", "buat", "erstellen"],
   instagramPostFormat: ["post", "beitrag"],
   instagramReelFormat: ["reel", "reels"],
   instagramUploadTrigger: ["from computer", "select from computer", "vom computer", "ausw\u00e4hlen"],
