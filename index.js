@@ -177,6 +177,16 @@ server.registerTool("approval_send_review", {
 }, async ({ name, platform, reason }) =>
   text(await api("POST", "/api/approval/send-review", { name, platform, reason })));
 
+server.registerTool("approval_reset_all", {
+  description: "Reset semua status platform untuk satu video, atau semua video jika nama tidak diisi",
+  inputSchema: { name: z.string().min(1).optional() },
+}, async ({ name }) => text(await api("POST", "/api/approval/reset-all", { name })));
+
+server.registerTool("approval_regenerate_caption", {
+  description: "Buat ulang judul, caption, dan hashtag dari frame video",
+  inputSchema: { name: z.string().min(1) },
+}, async ({ name }) => text(await api("POST", "/api/approval/generate", { name })));
+
 // --- jembatan konten: caption hasil agen ditulis ke queue ---
 server.registerTool("write_caption", {
   description: "Tulis sidecar .description untuk video di queue AutoSocial",

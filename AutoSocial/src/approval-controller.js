@@ -259,6 +259,19 @@ class ApprovalController {
     return { ok: true, rejectedPlatforms: record.rejectedPlatforms };
   }
 
+  async resetAll(name) {
+    if (name) {
+      const source = await this.videoPath(name);
+      const hash = await hashFile(source);
+      const state = await this.loadState();
+      delete state.videos[hash];
+      await this.saveState(state);
+      return { ok: true, scope: "video", name };
+    }
+    await this.saveState({ videos: {} });
+    return { ok: true, scope: "all" };
+  }
+
   async unmarkPosted(name, platform) {
     if (!PLATFORMS.includes(platform)) {
       throw new Error("Unsupported platform.");

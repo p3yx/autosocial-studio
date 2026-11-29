@@ -95,6 +95,7 @@ const UI = {
     approvalShowPosted: document.getElementById("approvalShowPosted"),
     approvalRefreshBtn: document.getElementById("approvalRefreshBtn"),
     approvalPullBtn: document.getElementById("approvalPullBtn"),
+    approvalResetAllBtn: document.getElementById("approvalResetAllBtn"),
 
     ttQueueList: document.getElementById("ttQueueList"),
     logsContainer: document.getElementById("logsContainer"),
@@ -331,6 +332,17 @@ const UI = {
     }
     if (this.els.approvalPullBtn) {
       this.els.approvalPullBtn.addEventListener("click", () => this.handleApprovalPull());
+    }
+    if (this.els.approvalResetAllBtn) {
+      this.els.approvalResetAllBtn.addEventListener("click", async () => {
+        if (!window.confirm("Reset semua status platform untuk semua video?")) return;
+        try {
+          await API.post("/api/approval/reset-all", {});
+          await this.loadApproval();
+        } catch (error) {
+          alert(error.message);
+        }
+      });
     }
     if (this.els.approvalDir) {
       this.els.approvalDir.addEventListener("change", async () => {
@@ -1414,6 +1426,12 @@ const UI = {
                  <button class="control-btn-small danger" data-approval-action="mark-rejected" data-name="${name}">
                    <i class="ph ph-x"></i> Reject (${escapeHtml(target)})
                  </button>`}
+            <button class="control-btn-small" data-approval-action="regenerate" data-name="${name}">
+              <i class="ph ph-arrows-clockwise"></i> Regenerate caption
+            </button>
+            <button class="control-btn-small" data-approval-action="reset-all" data-name="${name}">
+              <i class="ph ph-arrow-counter-clockwise"></i> Reset status (all)
+            </button>
             <button class="control-btn-small" data-approval-action="send-review" data-name="${name}">
               <i class="ph ph-paper-plane-tilt"></i> Kirim ke OpenCode
             </button>
@@ -1435,9 +1453,9 @@ const UI = {
     const platform = this.approvalTarget();
 
     try {
-      if (action === "generate") {
+      if (action === "generate" || action === "regenerate") {
         const button = Array.from(
-          this.els.approvalList?.querySelectorAll('button[data-approval-action="generate"]') || []
+          this.els.approvalList?.querySelectorAll('button[data-approval-action="generate"], button[data-approval-action="regenerate"]') || []
         ).find((el) => el.dataset.name === name);
         if (button) button.textContent = "Generating...";
         const result = await API.post("/api/approval/generate", { name });
@@ -1448,6 +1466,11 @@ const UI = {
       if (action === "send-review") {
         await API.post("/api/approval/send-review", { name, platform, reason });
         alert("Alasan revisi dikirim ke OpenCode.");
+        return;
+      }
+      if (action === "reset-all") {
+        await API.post("/api/approval/reset-all", { name });
+        await this.loadApproval();
         return;
       }
       if (action === "approve") {
