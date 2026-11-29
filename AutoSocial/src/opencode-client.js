@@ -62,7 +62,31 @@ async function sendReviewNote(text, files = []) {
   });
 }
 
-async function generateWithFrame(prompt, framePath) {
+const SESSION_FILE = path.resolve(config.projectRoot, "caption-session-state.json");
+
+function readCaptionSessionID() {
+  try {
+    return JSON.parse(fs.readFileSync(SESSION_FILE, "utf8")).id || "";
+  } catch {
+    return "";
+  }
+}
+
+function writeCaptionSessionID(id) {
+  fs.writeFileSync(SESSION_FILE, JSON.stringify({ id }), "utf8");
+}
+
+async function ensureCaptionSession() {
+  let id = readCaptionSessionID();
+  if (id) {
+    try {
+      const info = await request("GET", `/api/session/${encodeURIComponent(id)}`, null, 15000);
+      if (info?.data?.id) return id;
+    } catch {
+      id = "";
+    }
+  }
+
   const created = await request("POST", "/api/session", {
     title: "AutoSocial caption",
     model: {
@@ -71,10 +95,23 @@ async function generateWithFrame(prompt, framePath) {
       modelID: config.captionModel,
     },
   });
-  const sessionID = created?.data?.id || created?.id;
-  if (!sessionID) {
+  id = created?.data?.id || created?.id;
+  if (!id) {
     throw new Error("Could not create an OpenCode caption session.");
   }
+  writeCaptionSessionID(id);
+  return id;
+}
+
+async function generateWithFrame(prompt, framePath) {
+  const sessionID = await ensureCaptionSession();
+  const before = await request(
+    "GET",
+    `/api/session/${encodeURIComponent(sessionID)}/message`,
+    null,
+    60000
+  );
+  const beforeCount = Array.isArray(before?.data) ? before.data.length : 0;
 
   await request(
     "POST",
@@ -91,18 +128,33 @@ async function generateWithFrame(prompt, framePath) {
     {},
     240000
   );
-  const messages = await request("GET", `/api/session/${encodeURIComponent(sessionID)}/message`, null, 60000);
-  const list = Array.isArray(messages?.data) ? messages.data : [];
-  const last = [...list]
-    .reverse()
-    .find((item) => item.type === "assistant" && Array.isArray(item.content));
-  const text = last
-    ? last.content
-        .filter((part) => part.type === "text")
-        .map((part) => part.text)
-        .join("\n")
-    : "";
-  return text.trim();
+
+  let text = "";
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const messages = await request(
+      "GET",
+      `/api/session/${encodeURIComponent(sessionID)}/message`,
+      null,
+      60000
+    );
+    const fresh = (Array.isArray(messages?.data) ? messages.data : []).slice(beforeCount);
+    const last = [...fresh].reverse().find((item) => {
+      if (item.type !== "assistant" || !Array.isArray(item.content)) return false;
+      return item.content.some(
+        (part) => part.type === "text" && String(part.text || "").trim().length > 0
+      );
+    });
+    text = last
+      ? last.content
+          .filter((part) => part.type === "text")
+          .map((part) => part.text)
+          .join("\n")
+          .trim()
+      : "";
+    if (text) break;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+  return text;
 }
 
 module.exports = { request, sendReviewNote, generateWithFrame, fileUri };

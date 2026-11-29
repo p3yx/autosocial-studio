@@ -88,13 +88,17 @@ async function openUploadDialog(page) {
     page.getByText(uiLabels.pattern("youtubeUploadVideo"), { exact: true }),
   ];
 
-  // The channel dashboard has a direct "Upload video" button. Try it before
-  // opening the top-right Create menu, which is localized differently.
-  for (const target of uploadTargets) {
-    const clicked = await clickFirstVisibleEnabledLocator(page, target);
-    if (!clicked) continue;
-    await page.waitForTimeout(1500);
-    if (await reachedUploadPage()) return true;
+  // The channel dashboard renders its "Upload video" button asynchronously.
+  // Retry for a while before falling back to the Create menu.
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    for (const target of uploadTargets) {
+      const clicked = await clickFirstVisibleEnabledLocator(page, target);
+      if (!clicked) continue;
+      await page.waitForTimeout(1500);
+      if (await reachedUploadPage()) return true;
+    }
+    if (await hasFileInput()) return true;
+    await page.waitForTimeout(1000);
   }
 
   const createButtons = [
