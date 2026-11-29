@@ -662,7 +662,7 @@ async function createServer() {
 
   app.post("/api/approval/mark-posted", async (req, res) => {
     try {
-      res.json(await approval.markPosted(req.body?.name));
+      res.json(await approval.markPosted(req.body?.name, req.body?.platform));
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
     }
@@ -670,7 +670,7 @@ async function createServer() {
 
   app.post("/api/approval/unmark-posted", async (req, res) => {
     try {
-      res.json(await approval.unmarkPosted(req.body?.name));
+      res.json(await approval.unmarkPosted(req.body?.name, req.body?.platform));
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
     }

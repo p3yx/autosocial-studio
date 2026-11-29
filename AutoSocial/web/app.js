@@ -1337,24 +1337,34 @@ const UI = {
     if (!container) return;
     const cards = [];
     const showPosted = Boolean(this.els.approvalShowPosted?.checked);
-    const videos = (this.approvalData?.videos || []).filter((item) => showPosted || !item.posted);
+    const target = this.approvalTarget();
+    const videos = (this.approvalData?.videos || []).filter(
+      (item) => showPosted || (item.postedPlatforms || []).length < 3
+    );
     for (const item of videos) {
       const name = escapeHtml(item.name);
       const encoded = encodeURIComponent(item.name);
-      const posted = Boolean(item.posted);
+      const postedPlatforms = Array.isArray(item.postedPlatforms) ? item.postedPlatforms : [];
+      const targetPosted = postedPlatforms.includes(target);
       const size = Number(item.size || 0);
       const sizeText =
         size >= 1024 * 1024
           ? `${(size / (1024 * 1024)).toFixed(1)} MB`
           : `${Math.max(1, Math.round(size / 1024))} KB`;
+      const meta = postedPlatforms.length
+        ? `${sizeText} - posted: ${postedPlatforms.join(", ")}`
+        : `${sizeText} - target: ${escapeHtml(target)}`;
+      const badge = postedPlatforms.length
+        ? `Already posted: ${postedPlatforms.join(", ")}`
+        : "Pending review";
       cards.push(`
         <article class="card approval-card">
           <div class="approval-card-header">
             <div>
               <strong>${name}</strong>
-              <div class="approval-meta">${sizeText} - ${posted ? "posted" : `target: ${escapeHtml(this.approvalTarget())}`}</div>
+              <div class="approval-meta">${meta}</div>
             </div>
-            <span class="status-badge ${posted ? "active" : ""}">${posted ? "Already posted" : "Pending review"}</span>
+            <span class="status-badge ${postedPlatforms.length ? "active" : ""}">${escapeHtml(badge)}</span>
           </div>
           <video controls preload="metadata" playsinline
             src="/api/approval/video?name=${encoded}"></video>
@@ -1362,15 +1372,15 @@ const UI = {
           <textarea class="control-input approval-caption" data-name="${name}"
             placeholder="Write a caption for this video...">${escapeHtml(item.caption || "")}</textarea>
           <div class="approval-card-actions">
-            ${posted
+            ${targetPosted
               ? `<button class="control-btn-small" data-approval-action="unmark-posted" data-name="${name}">
-                   <i class="ph ph-arrow-counter-clockwise"></i> Mark as not posted
+                   <i class="ph ph-arrow-counter-clockwise"></i> Mark as not posted (${escapeHtml(target)})
                  </button>`
               : `<button class="control-btn-small primary" data-approval-action="approve" data-name="${name}">
                    <i class="ph ph-check"></i> Approve &amp; queue
                  </button>
                  <button class="control-btn-small" data-approval-action="mark-posted" data-name="${name}">
-                   <i class="ph ph-check-circle"></i> Mark as posted
+                   <i class="ph ph-check-circle"></i> Mark as posted (${escapeHtml(target)})
                  </button>
                  <button class="control-btn-small danger" data-approval-action="reject" data-name="${name}">
                    <i class="ph ph-x"></i> Reject
@@ -1397,9 +1407,15 @@ const UI = {
           caption,
         });
       } else if (action === "mark-posted") {
-        await API.post("/api/approval/mark-posted", { name });
+        await API.post("/api/approval/mark-posted", {
+          name,
+          platform: this.approvalTarget(),
+        });
       } else if (action === "unmark-posted") {
-        await API.post("/api/approval/unmark-posted", { name });
+        await API.post("/api/approval/unmark-posted", {
+          name,
+          platform: this.approvalTarget(),
+        });
       } else {
         await API.post("/api/approval/reject", { name });
       }

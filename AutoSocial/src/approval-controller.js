@@ -97,8 +97,8 @@ class ApprovalController {
     await fs.writeFile(STATE_FILE, JSON.stringify(state, null, 2), "utf8");
   }
 
-  async postedHashes() {
-    const hashes = new Set();
+  async postedPlatforms() {
+    const found = new Map();
     const accounts = await getAllAccounts();
     for (const account of accounts) {
       const dirs = getAccountQueueDirs(account.id);
@@ -115,14 +115,17 @@ class ApprovalController {
             continue;
           }
           try {
-            hashes.add(await hashFile(path.join(postedDir, entry.name)));
+            const hash = await hashFile(path.join(postedDir, entry.name));
+            const platforms = found.get(hash) || [];
+            if (!platforms.includes(platform)) platforms.push(platform);
+            found.set(hash, platforms);
           } catch {
             // ignore unreadable files
           }
         }
       }
     }
-    return hashes;
+    return found;
   }
 
   async setCaption(name, caption) {
@@ -132,26 +135,38 @@ class ApprovalController {
     return { ok: true, path: descriptionPath };
   }
 
-  async markPosted(name) {
+  async markPosted(name, platform) {
+    if (!PLATFORMS.includes(platform)) {
+      throw new Error("Unsupported platform.");
+    }
     const source = await this.videoPath(name);
     const hash = await hashFile(source);
     const state = await this.loadState();
-    const record = state.videos[hash] || { name };
+    const record = state.videos[hash] || { name: path.basename(source) };
     record.name = path.basename(source);
+    record.postedPlatforms = Array.isArray(record.postedPlatforms) ? record.postedPlatforms : [];
+    if (!record.postedPlatforms.includes(platform)) {
+      record.postedPlatforms.push(platform);
+    }
     record.postedAt = new Date().toISOString();
     state.videos[hash] = record;
     await this.saveState(state);
-    return { ok: true, hash, postedAt: record.postedAt };
+    return { ok: true, hash, postedPlatforms: record.postedPlatforms };
   }
 
-  async unmarkPosted(name) {
+  async unmarkPosted(name, platform) {
+    if (!PLATFORMS.includes(platform)) {
+      throw new Error("Unsupported platform.");
+    }
     const source = await this.videoPath(name);
     const hash = await hashFile(source);
     const state = await this.loadState();
     const record = state.videos[hash];
     if (record) {
-      delete record.postedAt;
-      if (!record.approvedAt && !record.platform) {
+      record.postedPlatforms = (record.postedPlatforms || []).filter((p) => p !== platform);
+      record.approvedPlatforms = (record.approvedPlatforms || []).filter((p) => p !== platform);
+      if (record.postedPlatforms.length === 0) delete record.postedAt;
+      if (record.postedPlatforms.length === 0 && (record.approvedPlatforms || []).length === 0) {
         delete state.videos[hash];
       } else {
         state.videos[hash] = record;
@@ -165,19 +180,28 @@ class ApprovalController {
     const dir = await this.ensureDir();
     const videos = await listQueueVideos(dir);
     const state = await this.loadState();
-    const postedHashes = await this.postedHashes();
+    const postedMap = await this.postedPlatforms();
     const items = [];
     let stateChanged = false;
 
     for (const video of videos) {
       const stat = await fs.stat(video);
       const hash = await hashFile(video);
-      const record = state.videos[hash];
-      const postedByQueue = postedHashes.has(hash);
-      if (postedByQueue && record && !record.postedAt) {
+      const record = state.videos[hash] || { name: path.basename(video) };
+      const posted = Array.isArray(record.postedPlatforms) ? [...record.postedPlatforms] : [];
+      for (const platform of postedMap.get(hash) || []) {
+        if (!posted.includes(platform)) {
+          posted.push(platform);
+          stateChanged = true;
+        }
+      }
+      if (posted.length && !record.postedAt) {
         record.postedAt = new Date().toISOString();
-        state.videos[hash] = record;
         stateChanged = true;
+      }
+      if (posted.length) {
+        record.postedPlatforms = posted;
+        state.videos[hash] = record;
       }
       items.push({
         name: path.basename(video),
@@ -185,9 +209,10 @@ class ApprovalController {
         modifiedAt: stat.mtime.toISOString(),
         caption: await readCaption(video),
         hash,
-        posted: Boolean(postedByQueue || record?.postedAt),
-        postedAt: record?.postedAt || null,
-        platform: record?.platform || null,
+        posted: posted.length > 0,
+        postedPlatforms: posted,
+        postedAt: record.postedAt || null,
+        approvedPlatforms: Array.isArray(record.approvedPlatforms) ? record.approvedPlatforms : [],
       });
     }
     if (stateChanged) {
@@ -223,11 +248,16 @@ class ApprovalController {
     const hash = await hashFile(source);
     const state = await this.loadState();
     const record = state.videos[hash] || { name: path.basename(source) };
-    if (record.postedAt) {
-      throw new Error("This video is already marked as posted.");
+    const postedPlatforms = Array.isArray(record.postedPlatforms) ? record.postedPlatforms : [];
+    const approvedPlatforms = Array.isArray(record.approvedPlatforms) ? record.approvedPlatforms : [];
+    if (postedPlatforms.includes(platform)) {
+      throw new Error(`Already posted to ${platform}.`);
+    }
+    if (approvedPlatforms.includes(platform)) {
+      throw new Error(`Already queued for ${platform}.`);
     }
     record.name = path.basename(source);
-    record.platform = platform;
+    record.approvedPlatforms = [...approvedPlatforms, platform];
     record.approvedAt = new Date().toISOString();
     state.videos[hash] = record;
     await this.saveState(state);

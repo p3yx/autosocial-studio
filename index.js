@@ -135,9 +135,16 @@ server.registerTool("approval_set_caption", {
   text(await api("POST", "/api/approval/caption", { name, caption })));
 
 server.registerTool("approval_mark_posted", {
-  description: "Tandai video di folder approval sebagai sudah dipost",
-  inputSchema: { name: z.string().min(1) },
-}, async ({ name }) => text(await api("POST", "/api/approval/mark-posted", { name })));
+  description: "Tandai video sudah dipost ke platform tertentu (tiktok/instagram/youtube)",
+  inputSchema: { name: z.string().min(1), platform: PLATFORM },
+}, async ({ name, platform }) =>
+  text(await api("POST", "/api/approval/mark-posted", { name, platform })));
+
+server.registerTool("approval_unmark_posted", {
+  description: "Hapus tanda sudah dipost untuk platform tertentu",
+  inputSchema: { name: z.string().min(1), platform: PLATFORM },
+}, async ({ name, platform }) =>
+  text(await api("POST", "/api/approval/unmark-posted", { name, platform })));
 
 server.registerTool("approval_approve", {
   description: "Setujui video di folder approval dan pindahkan ke queue platform",
