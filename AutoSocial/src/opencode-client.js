@@ -77,6 +77,12 @@ function writeCaptionSessionID(id) {
 }
 
 async function ensureCaptionSession() {
+  // The video editor session also writes the caption, so there is only one
+  // agent handling both revisions and metadata.
+  if (config.reviewSessionId) {
+    return config.reviewSessionId;
+  }
+
   let id = readCaptionSessionID();
   if (id) {
     try {

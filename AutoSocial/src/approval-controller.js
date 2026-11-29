@@ -162,7 +162,7 @@ class ApprovalController {
   async generate(name) {
     const framePath = await this.makeFrame(name);
     const prompt = [
-      "Lihat frame video ini dan buat metadata untuk video pendek.",
+      "Kamu adalah agent editor video. Lihat frame video ini dan buat metadata untuk video pendek.",
       'Balas HANYA JSON valid: {"title":"...","caption":"...","hashtags":["#tag1","#tag2"]}.',
       "Judul maksimal 60 karakter. Caption maksimal 150 karakter, menarik, bahasa Indonesia.",
       "Hashtag 4-6 yang relevan dengan isi frame. Jangan tambahkan teks lain.",
