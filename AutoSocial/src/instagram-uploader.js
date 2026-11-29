@@ -300,11 +300,37 @@ async function clickShare(page) {
   return false;
 }
 
+async function dismissInstagramDialogs(page) {
+  // Instagram shows an informational "shared as reels" dialog during some uploads.
+  // It must be dismissed before Share can complete.
+  for (let i = 0; i < 5; i += 1) {
+    const bodyText = await page.locator("body").innerText().catch(() => "");
+    const hasReelsNotice = /video posts are now shared as reels/i.test(bodyText);
+    const buttons = page.getByRole("button", { name: /^(ok|got it|got it!)$/i });
+    let dismissed = false;
+    const total = await buttons.count();
+    for (let j = 0; j < total; j += 1) {
+      const button = buttons.nth(j);
+      const visible = await button.isVisible().catch(() => false);
+      if (!visible) continue;
+      const label = (await button.innerText().catch(() => "")) || "";
+      if (!hasReelsNotice && !/^(ok|got it|got it!)$/i.test(label.trim())) continue;
+      await button.click({ timeout: 3000 }).catch(() => { });
+      await page.waitForTimeout(600);
+      dismissed = true;
+      break;
+    }
+    if (!dismissed) break;
+  }
+}
+
 async function waitForPostConfirmation(page, startedUrl) {
   // Wait up to 60 * 1500ms = 90 seconds for upload processing
   for (let i = 0; i < 60; i += 1) {
+    await dismissInstagramDialogs(page);
     const text = await page.locator("body").innerText().catch(() => "");
-    if (uiLabels.pattern("posted").test(text)) {
+    const reelsNotice = /video posts are now shared as reels/i.test(text);
+    if (!reelsNotice && uiLabels.pattern("posted").test(text)) {
       return { ok: true };
     }
     if (uiLabels.pattern("error").test(text)) {
@@ -312,7 +338,8 @@ async function waitForPostConfirmation(page, startedUrl) {
     }
 
     const currentUrl = page.url();
-    if (currentUrl !== startedUrl && !/\/create\//i.test(currentUrl)) {
+    const leftCreateFlow = currentUrl !== startedUrl && !/\/create\//i.test(currentUrl);
+    if (leftCreateFlow && (/\/reels?\//i.test(currentUrl) || /\/profile\//i.test(currentUrl))) {
       return { ok: true };
     }
     await page.waitForTimeout(1500);
@@ -331,9 +358,11 @@ async function uploadVideo({ videoPath, caption, accountId }) {
     await setVideoFile(page, absoluteVideoPath);
     await page.waitForTimeout(Math.max(config.postDelayMs, 5000));
     await clickNextButtons(page);
+    await dismissInstagramDialogs(page);
     await setCaption(page, caption || config.defaultCaption);
 
     const startedUrl = page.url();
+    await dismissInstagramDialogs(page);
     const shared = await clickShare(page);
     if (!shared) {
       throw new Error("Could not find/click Instagram Share button.");
