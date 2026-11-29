@@ -191,27 +191,18 @@ async function setVideoFile(page, videoPath) {
 
 async function setTitleAndDescription(page, caption, fileNameStem) {
   const effectiveCaption = caption && caption.trim() ? caption.trim() : "";
-  const baseTitle = effectiveCaption || fileNameStem;
+  const firstSentence = effectiveCaption.split(/[\n#]/)[0].trim();
+  const baseTitle = firstSentence || effectiveCaption || fileNameStem;
   const shortTitle = baseTitle.slice(0, 95);
   const descriptionText = effectiveCaption || config.defaultCaption || "";
 
   async function fillContentEditable(locator, value) {
     if ((await locator.count()) === 0) return false;
     try {
-      await locator.first().click({ timeout: 5000 });
-      await page.keyboard.press("Control+A");
-      await page.keyboard.press("Delete");
-      if (value) {
-        await page.keyboard.type(value, { delay: 8 });
-      }
-
-      // Force model sync in Polymer inputs.
-      await locator.first().evaluate((el, nextValue) => {
-        const node = el;
-        node.textContent = nextValue;
-        node.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
-        node.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-      }, value);
+      const target = locator.first();
+      await target.click({ timeout: 5000 });
+      await target.fill(value, { timeout: 10000 });
+      await target.press("Tab").catch(() => { });
       return true;
     } catch {
       return false;
