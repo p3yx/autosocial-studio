@@ -166,16 +166,17 @@ async function ensureCreateFlowInput(page) {
     if ((await input.count()) > 0) return input;
   }
 
-  // Some flows open a chooser first (post/reel/story).
+  // Prefer the Reels format. Picking "Post" here makes a 9:16 video appear
+  // letterboxed when viewed from the Reels tab.
+  const reelPattern = uiLabels.pattern("instagramReelFormat");
+  const dialog = page.locator('[role="dialog"]').last();
+  const scope = (await dialog.count()) > 0 ? dialog : page;
   const formatPickers = [
-    ...uiLabels
-      .terms("instagramPostFormat", "instagramReelFormat")
-      .map((term) => page.getByText(term, { exact: true })),
-    page.getByRole("button", { name: postFormatPattern }),
-    page.getByRole("menuitem", { name: postFormatPattern }),
-    page.getByRole("button", { name: /reel|reels/i }),
-    page.locator('[role="menuitem"], [role="option"], button, a').filter({
-      hasText: postFormatPattern,
+    scope.getByText(reelPattern, { exact: true }),
+    scope.getByRole("button", { name: reelPattern }),
+    scope.getByRole("menuitem", { name: reelPattern }),
+    scope.locator('[role="menuitem"], [role="option"], button, a').filter({
+      hasText: reelPattern,
     }),
   ];
   for (const picker of formatPickers) {
