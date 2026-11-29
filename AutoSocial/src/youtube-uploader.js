@@ -72,12 +72,8 @@ async function openUploadDialog(page) {
   const hasFileInput = async () => (await page.locator('input[type="file"]').count()) > 0;
   if (await hasFileInput()) return true;
 
-  const createButtons = [
-    // Explicitly target YouTube Studio's top-right create button host.
-    page.locator(uiLabels.attrSelector("ytcp-button.ytcpAppHeaderCreateIcon button", "aria-label", "youtubeCreate")),
-    page.getByRole("button", { name: uiLabels.pattern("youtubeCreate") }),
-    page.locator(uiLabels.attrSelector("button", "aria-label", "youtubeCreate")),
-  ];
+  const reachedUploadPage = async () =>
+    (await hasFileInput()) || /\/videos\/upload/.test(page.url());
 
   const uploadTargets = [
     page.locator('a[href*="/channel/"][href*="/videos/upload"]'),
@@ -86,9 +82,25 @@ async function openUploadDialog(page) {
     page.locator(uiLabels.attrSelector("ytcp-icon-button", "aria-label", "youtubeUploadVideo")),
     page.locator(uiLabels.attrSelector("ytcp-button button", "aria-label", "youtubeUploadVideo")),
     page.locator('a[href*="/videos/upload"]'),
-    page.locator('[role="menuitem"], a, button').filter({
+    page.locator('[role="menuitem"], a, button, ytcp-button').filter({
       hasText: uiLabels.pattern("youtubeUploadVideo"),
     }),
+    page.getByText(uiLabels.pattern("youtubeUploadVideo"), { exact: true }),
+  ];
+
+  // The channel dashboard has a direct "Upload video" button. Try it before
+  // opening the top-right Create menu, which is localized differently.
+  for (const target of uploadTargets) {
+    const clicked = await clickFirstVisibleEnabledLocator(page, target);
+    if (!clicked) continue;
+    await page.waitForTimeout(1500);
+    if (await reachedUploadPage()) return true;
+  }
+
+  const createButtons = [
+    page.locator(uiLabels.attrSelector("ytcp-button.ytcpAppHeaderCreateIcon button", "aria-label", "youtubeCreate")),
+    page.getByRole("button", { name: uiLabels.pattern("youtubeCreate") }),
+    page.locator(uiLabels.attrSelector("button", "aria-label", "youtubeCreate")),
   ];
 
   for (const btn of createButtons) {
@@ -98,20 +110,8 @@ async function openUploadDialog(page) {
     for (const target of uploadTargets) {
       const picked = await clickFirstVisibleEnabledLocator(page, target);
       if (!picked) continue;
-      await page.waitForTimeout(1200);
-      if ((await hasFileInput()) || /\/videos\/upload/.test(page.url())) {
-        return true;
-      }
-    }
-  }
-
-  // Fallback: use explicit channel upload link if available.
-  const directUploadLink = page.locator('a[href*="/channel/"][href*="/videos/upload"]').first();
-  if ((await directUploadLink.count()) > 0) {
-    await clickFirstVisibleEnabledLocator(page, directUploadLink);
-    await page.waitForTimeout(1200);
-    if ((await hasFileInput()) || /\/videos\/upload/.test(page.url())) {
-      return true;
+      await page.waitForTimeout(1500);
+      if (await reachedUploadPage()) return true;
     }
   }
 

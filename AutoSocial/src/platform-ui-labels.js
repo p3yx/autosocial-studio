@@ -10,8 +10,14 @@ const LABELS = {
   posted: ["shared", "posted", "geteilt", "ver\u00f6ffentlicht", "beitrag wurde geteilt"],
   error: ["error", "failed", "couldn't", "fehler", "nicht m\u00f6glich", "konnte nicht"],
 
-  youtubeCreate: ["create", "erstellen"],
-  youtubeUploadVideo: ["upload videos", "upload video", "videos hochladen", "video hochladen"],
+  youtubeCreate: ["create", "erstellen", "buat"],
+  youtubeUploadVideo: [
+    "upload videos",
+    "upload video",
+    "unggah video",
+    "videos hochladen",
+    "video hochladen",
+  ],
   youtubeSelectFiles: ["select files", "dateien ausw\u00e4hlen"],
   youtubeTitleAttribute: ["title", "titel"],
   youtubeDescriptionAttribute: ["description", "beschreibung"],
