@@ -599,6 +599,10 @@ select.brand-select {
 }
 
 /* Content approval */
+.approval-settings {
+  margin-bottom: 16px;
+}
+
 .approval-actions {
   display: flex;
   align-items: center;

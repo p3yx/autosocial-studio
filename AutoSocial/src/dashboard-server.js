@@ -636,6 +636,22 @@ async function createServer() {
 
   // Content approval endpoints
 
+  app.get("/api/approval/config", async (req, res) => {
+    try {
+      res.json(await approval.getConfig());
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.post("/api/approval/config", async (req, res) => {
+    try {
+      res.json(await approval.setConfig(req.body?.dir));
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
   app.get("/api/approval/list", async (req, res) => {
     try {
       res.json(await approval.list());
@@ -646,7 +662,7 @@ async function createServer() {
 
   app.get("/api/approval/video", async (req, res) => {
     try {
-      const videoPath = await approval.videoPath(req.query.platform, req.query.name);
+      const videoPath = await approval.videoPath(req.query.name);
       res.sendFile(videoPath);
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
@@ -655,8 +671,8 @@ async function createServer() {
 
   app.post("/api/approval/approve", async (req, res) => {
     try {
-      const { platform, name, caption } = req.body || {};
-      res.json(await approval.approve(platform, name, caption));
+      const { name, platform, caption } = req.body || {};
+      res.json(await approval.approve(name, platform, caption));
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
     }
@@ -664,8 +680,7 @@ async function createServer() {
 
   app.post("/api/approval/reject", async (req, res) => {
     try {
-      const { platform, name } = req.body || {};
-      res.json(await approval.reject(platform, name));
+      res.json(await approval.reject(req.body?.name));
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
     }
@@ -673,8 +688,7 @@ async function createServer() {
 
   app.post("/api/approval/pull", async (req, res) => {
     try {
-      const { platform } = req.body || {};
-      res.json(await approval.pullFromPending(platform));
+      res.json(await approval.pullFromPending(req.body?.platform));
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
     }

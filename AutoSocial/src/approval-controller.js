@@ -1,5 +1,6 @@
 const fs = require("fs/promises");
 const path = require("path");
+const { config } = require("./config");
 const {
   getActiveAccount,
   getAccountQueueDirs,
@@ -48,43 +49,50 @@ async function moveFile(source, targetDir, prefix = "") {
 }
 
 class ApprovalController {
-  async dirsFor(platform) {
-    if (!PLATFORMS.includes(platform)) {
-      throw new Error("Unsupported platform.");
+  constructor() {
+    this.dir = config.approvalDir;
+  }
+
+  async getConfig() {
+    return { dir: this.dir };
+  }
+
+  async setConfig(value) {
+    const trimmed = String(value || "").trim();
+    const resolved = path.resolve(config.projectRoot, trimmed || config.approvalDir);
+    if (!resolved.startsWith(config.projectRoot + path.sep)) {
+      throw new Error("Folder must be inside the AutoSocial project directory.");
     }
-    const active = await getActiveAccount();
-    const dirs = getAccountQueueDirs(active.id)[platform];
-    await Promise.all([
-      fs.mkdir(dirs.approval, { recursive: true }),
-      fs.mkdir(dirs.rejected, { recursive: true }),
-    ]);
-    return dirs;
+    await fs.mkdir(resolved, { recursive: true });
+    this.dir = resolved;
+    return { dir: resolved };
+  }
+
+  async ensureDir() {
+    await fs.mkdir(this.dir, { recursive: true });
+    return this.dir;
   }
 
   async list() {
-    const result = {};
-    for (const platform of PLATFORMS) {
-      const dirs = await this.dirsFor(platform);
-      const videos = await listQueueVideos(dirs.approval);
-      const items = [];
-      for (const video of videos) {
-        const stat = await fs.stat(video);
-        items.push({
-          name: path.basename(video),
-          size: stat.size,
-          modifiedAt: stat.mtime.toISOString(),
-          caption: await readCaption(video),
-        });
-      }
-      result[platform] = items;
+    const dir = await this.ensureDir();
+    const videos = await listQueueVideos(dir);
+    const items = [];
+    for (const video of videos) {
+      const stat = await fs.stat(video);
+      items.push({
+        name: path.basename(video),
+        size: stat.size,
+        modifiedAt: stat.mtime.toISOString(),
+        caption: await readCaption(video),
+      });
     }
-    return result;
+    return { dir, videos: items };
   }
 
-  async videoPath(platform, name) {
-    const dirs = await this.dirsFor(platform);
-    const target = path.resolve(dirs.approval, safeName(name));
-    if (!target.startsWith(dirs.approval + path.sep)) {
+  async videoPath(name) {
+    const dir = await this.ensureDir();
+    const target = path.resolve(dir, safeName(name));
+    if (!target.startsWith(dir + path.sep)) {
       throw new Error("Invalid path.");
     }
     try {
@@ -95,13 +103,20 @@ class ApprovalController {
     return target;
   }
 
-  async approve(platform, name, caption) {
-    const dirs = await this.dirsFor(platform);
-    const source = await this.videoPath(platform, name);
+  async approve(name, platform, caption) {
+    if (!PLATFORMS.includes(platform)) {
+      throw new Error("Unsupported platform.");
+    }
+    const source = await this.videoPath(name);
     if (typeof caption === "string") {
       const [descriptionPath] = getCaptionPaths(source);
       await fs.writeFile(descriptionPath, caption.trim(), "utf8");
     }
+
+    const active = await getActiveAccount();
+    const pendingDir = getAccountQueueDirs(active.id)[platform].pending;
+    await fs.mkdir(pendingDir, { recursive: true });
+
     const moved = [];
     for (const candidate of [source, ...getCaptionPaths(source)]) {
       try {
@@ -109,14 +124,15 @@ class ApprovalController {
       } catch {
         continue;
       }
-      moved.push(path.basename(await moveFile(candidate, dirs.pending)));
+      moved.push(path.basename(await moveFile(candidate, pendingDir)));
     }
-    return { ok: true, moved };
+    return { ok: true, moved, platform };
   }
 
-  async reject(platform, name) {
-    const dirs = await this.dirsFor(platform);
-    const source = await this.videoPath(platform, name);
+  async reject(name) {
+    const source = await this.videoPath(name);
+    const archiveDir = path.join(await this.ensureDir(), "rejected");
+    await fs.mkdir(archiveDir, { recursive: true });
     const stamp = timestamp();
     for (const candidate of [source, ...getCaptionPaths(source)]) {
       try {
@@ -124,14 +140,19 @@ class ApprovalController {
       } catch {
         continue;
       }
-      await moveFile(candidate, dirs.rejected, `${stamp}_`);
+      await moveFile(candidate, archiveDir, `${stamp}_`);
     }
     return { ok: true };
   }
 
   async pullFromPending(platform) {
-    const dirs = await this.dirsFor(platform);
-    const videos = await listQueueVideos(dirs.pending);
+    if (!PLATFORMS.includes(platform)) {
+      throw new Error("Unsupported platform.");
+    }
+    const active = await getActiveAccount();
+    const pendingDir = getAccountQueueDirs(active.id)[platform].pending;
+    const videos = await listQueueVideos(pendingDir);
+    const targetDir = await this.ensureDir();
     let moved = 0;
     for (const video of videos) {
       for (const candidate of [video, ...getCaptionPaths(video)]) {
@@ -140,7 +161,7 @@ class ApprovalController {
         } catch {
           continue;
         }
-        await moveFile(candidate, dirs.approval);
+        await moveFile(candidate, targetDir);
       }
       moved += 1;
     }

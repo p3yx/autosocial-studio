@@ -66,6 +66,8 @@ const config = {
   // Set to a local Chrome/Chromium executable to avoid downloading Playwright's bundled browser.
   // Example: CHROME_PATH="C:\Program Files\Google\Chrome\Application\chrome.exe"
   browserExecutablePath: String(process.env.CHROME_PATH || "").trim() || null,
+  // Staging folder where videos wait for approval before entering the posting queue.
+  approvalDir: path.resolve(projectRoot, process.env.APPROVAL_DIR || "video-siap-post"),
   headless: getBoolean(process.env.HEADLESS, false),
   postDelayMs: Number(process.env.POST_DELAY_MS || 15000),
   postPublishHoldMs: Number(process.env.POST_PUBLISH_HOLD_MS || 25000),

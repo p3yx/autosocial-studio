@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AutoSocial Studio</title>
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet">
@@ -152,11 +152,16 @@
         <header class="view-header">
           <div>
             <h2>Content Approval</h2>
-            <span class="view-subtitle">Preview videos, edit the caption, then approve to move them into the posting queue. Rejected videos are archived.</span>
+            <span class="view-subtitle">Preview videos from the staging folder, edit the caption, then approve to move them into the posting queue. Rejected videos are archived in a subfolder.</span>
           </div>
-          <div class="approval-actions">
-            <select id="approvalPlatform" class="control-input">
-              <option value="all">All platforms</option>
+        </header>
+        <div class="card approval-settings">
+          <div class="form-group">
+            <label>Approval Folder (changing the path reloads the list)</label>
+            <input id="approvalDir" class="control-input" type="text" placeholder="video-siap-post">
+          </div>
+          <div class="input-group approval-actions" style="margin-top:12px;">
+            <select id="approvalTargetPlatform" class="control-input">
               <option value="tiktok">TikTok</option>
               <option value="instagram">Instagram</option>
               <option value="youtube">YouTube</option>
@@ -164,7 +169,7 @@
             <button id="approvalRefreshBtn" class="control-btn-small">Refresh</button>
             <button id="approvalPullBtn" class="control-btn-small primary">Pull from Pending</button>
           </div>
-        </header>
+        </div>
         <div id="approvalList" class="approval-list"></div>
       </section>
 
@@ -853,7 +858,7 @@
       </section>
     </main>
   </div>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 
 </html>
