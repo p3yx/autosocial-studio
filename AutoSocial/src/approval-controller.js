@@ -1,7 +1,12 @@
 const fs = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
+const { execFile } = require("child_process");
+const { promisify } = require("util");
 const { config } = require("./config");
+const { sendReviewNote, generateWithFrame } = require("./opencode-client");
+
+const execFileAsync = promisify(execFile);
 const {
   getActiveAccount,
   getAllAccounts,
@@ -141,6 +146,74 @@ class ApprovalController {
     return found;
   }
 
+  async makeFrame(name) {
+    const source = await this.videoPath(name);
+    const framesDir = path.join(await this.ensureDir(), ".frames");
+    await fs.mkdir(framesDir, { recursive: true });
+    const framePath = path.join(framesDir, `${path.parse(name).name}.jpg`);
+    await execFileAsync(
+      "ffmpeg",
+      ["-y", "-ss", "1", "-i", source, "-frames:v", "1", "-vf", "scale=720:-1", framePath],
+      { windowsHide: true, timeout: 120000 }
+    );
+    return framePath;
+  }
+
+  async generate(name) {
+    const framePath = await this.makeFrame(name);
+    const prompt = [
+      "Lihat frame video ini dan buat metadata untuk video pendek.",
+      'Balas HANYA JSON valid: {"title":"...","caption":"...","hashtags":["#tag1","#tag2"]}.',
+      "Judul maksimal 60 karakter. Caption maksimal 150 karakter, menarik, bahasa Indonesia.",
+      "Hashtag 4-6 yang relevan dengan isi frame. Jangan tambahkan teks lain.",
+    ].join(" ");
+    const raw = await generateWithFrame(prompt, framePath);
+
+    let parsed = {};
+    try {
+      const cleaned = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
+      const match = cleaned.match(/\{[\s\S]*\}/);
+      parsed = match ? JSON.parse(match[0]) : {};
+    } catch {
+      parsed = {};
+    }
+
+    const title = String(parsed.title || "").slice(0, 80);
+    const hashtags = Array.isArray(parsed.hashtags)
+      ? parsed.hashtags.filter((tag) => String(tag).startsWith("#")).slice(0, 8)
+      : [];
+    const caption = `${String(parsed.caption || "").trim()} ${hashtags.join(" ")}`.trim();
+    if (!caption) {
+      throw new Error("OpenCode did not return a usable caption.");
+    }
+    await this.setCaption(name, caption);
+
+    const source = await this.videoPath(name);
+    const hash = await hashFile(source);
+    const state = await this.loadState();
+    const record = state.videos[hash] || { name: path.basename(source) };
+    record.title = title;
+    state.videos[hash] = record;
+    await this.saveState(state);
+
+    return { title, caption, hashtags };
+  }
+
+  async sendReview(name, platform, reason) {
+    if (!PLATFORMS.includes(platform)) {
+      throw new Error("Unsupported platform.");
+    }
+    const text = [
+      "Permintaan revisi konten AutoSocial:",
+      `Video: ${name}`,
+      `Platform: ${platform}`,
+      `Alasan: ${String(reason || "").trim() || "(tidak diisi)"}`,
+      "Silakan revisi video/caption sesuai alasan tersebut.",
+    ].join("\n");
+    await sendReviewNote(text);
+    return { ok: true, sessionID: config.reviewSessionId };
+  }
+
   async setCaption(name, caption) {
     const source = await this.videoPath(name);
     const [descriptionPath] = getCaptionPaths(source);
@@ -245,6 +318,7 @@ class ApprovalController {
         size: stat.size,
         modifiedAt: stat.mtime.toISOString(),
         caption: await readCaption(video),
+        title: record.title || "",
         hash,
         posted: posted.length > 0,
         postedPlatforms: posted,

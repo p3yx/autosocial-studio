@@ -68,6 +68,12 @@ const config = {
   browserExecutablePath: String(process.env.CHROME_PATH || "").trim() || null,
   // Staging folder where videos wait for approval before entering the posting queue.
   approvalDir: path.resolve(projectRoot, process.env.APPROVAL_DIR || "video-siap-post"),
+  // OpenCode bridge used for AI captions and reject review notes.
+  opencodeApiUrl: String(
+    process.env.OPENCODE_API_URL || "https://opencode.animexid.web.id"
+  ).trim(),
+  reviewSessionId: String(process.env.REVIEW_SESSION_ID || "").trim(),
+  captionModel: String(process.env.CAPTION_MODEL || "hy4-flash-free").trim(),
   headless: getBoolean(process.env.HEADLESS, false),
   postDelayMs: Number(process.env.POST_DELAY_MS || 15000),
   postPublishHoldMs: Number(process.env.POST_PUBLISH_HOLD_MS || 25000),

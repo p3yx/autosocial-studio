@@ -162,6 +162,21 @@ server.registerTool("approval_approve", {
 }, async ({ name, platform, caption }) =>
   text(await api("POST", "/api/approval/approve", { name, platform, caption })));
 
+server.registerTool("approval_generate", {
+  description: "Baca frame video dengan OpenCode lalu isi judul, caption, dan hashtag otomatis",
+  inputSchema: { name: z.string().min(1) },
+}, async ({ name }) => text(await api("POST", "/api/approval/generate", { name })));
+
+server.registerTool("approval_send_review", {
+  description: "Kirim alasan revisi ke session OpenCode khusus review",
+  inputSchema: {
+    name: z.string().min(1),
+    platform: PLATFORM,
+    reason: z.string().min(1),
+  },
+}, async ({ name, platform, reason }) =>
+  text(await api("POST", "/api/approval/send-review", { name, platform, reason })));
+
 // --- jembatan konten: caption hasil agen ditulis ke queue ---
 server.registerTool("write_caption", {
   description: "Tulis sidecar .description untuk video di queue AutoSocial",

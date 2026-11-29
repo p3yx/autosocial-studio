@@ -677,12 +677,28 @@ select.brand-select {
   background: #000;
 }
 
+.approval-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
 .approval-caption-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.4px;
+}
+
+.approval-reason {
+  width: 100%;
+  min-height: 56px;
+  resize: vertical;
 }
 
 .approval-caption {

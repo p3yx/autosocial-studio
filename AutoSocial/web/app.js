@@ -1388,9 +1388,18 @@ const UI = {
           </div>
           <video controls preload="metadata" playsinline
             src="/api/approval/video?name=${encoded}"></video>
-          <div class="approval-caption-label">Caption</div>
+          ${item.title ? `<div class="approval-title">${escapeHtml(item.title)}</div>` : ""}
+          <div class="approval-caption-label">
+            Caption
+            <button class="control-btn-small" data-approval-action="generate" data-name="${name}">
+              <i class="ph ph-sparkle"></i> Generate with AI
+            </button>
+          </div>
           <textarea class="control-input approval-caption" data-name="${name}"
-            placeholder="Write a caption for this video...">${escapeHtml(item.caption || "")}</textarea>
+            placeholder="Caption akan diisi otomatis...">${escapeHtml(item.caption || "")}</textarea>
+          <div class="approval-caption-label">Alasan revisi untuk OpenCode</div>
+          <textarea class="control-input approval-reason" data-name="${name}"
+            placeholder="Contoh: judul kurang menarik, warna terlalu gelap..."></textarea>
           <div class="approval-card-actions">
             ${targetPosted
               ? `<button class="control-btn-small" data-approval-action="unmark-posted" data-name="${name}">
@@ -1405,6 +1414,9 @@ const UI = {
                  <button class="control-btn-small danger" data-approval-action="mark-rejected" data-name="${name}">
                    <i class="ph ph-x"></i> Reject (${escapeHtml(target)})
                  </button>`}
+            <button class="control-btn-small" data-approval-action="send-review" data-name="${name}">
+              <i class="ph ph-paper-plane-tilt"></i> Kirim ke OpenCode
+            </button>
           </div>
         </article>
       `);
@@ -1415,34 +1427,40 @@ const UI = {
   },
 
   async handleApprovalAction(action, name) {
-    const captionBox = Array.from(
-      this.els.approvalList?.querySelectorAll(".approval-caption") || []
-    ).find((el) => el.dataset.name === name);
+    const all = Array.from(this.els.approvalList?.querySelectorAll("textarea") || []);
+    const captionBox = all.find((el) => el.classList.contains("approval-caption") && el.dataset.name === name);
+    const reasonBox = all.find((el) => el.classList.contains("approval-reason") && el.dataset.name === name);
     const caption = captionBox?.value || "";
+    const reason = reasonBox?.value || "";
+    const platform = this.approvalTarget();
+
     try {
+      if (action === "generate") {
+        const button = Array.from(
+          this.els.approvalList?.querySelectorAll('button[data-approval-action="generate"]') || []
+        ).find((el) => el.dataset.name === name);
+        if (button) button.textContent = "Generating...";
+        const result = await API.post("/api/approval/generate", { name });
+        if (captionBox && result.caption) captionBox.value = result.caption;
+        await this.loadApproval();
+        return;
+      }
+      if (action === "send-review") {
+        await API.post("/api/approval/send-review", { name, platform, reason });
+        alert("Alasan revisi dikirim ke OpenCode.");
+        return;
+      }
       if (action === "approve") {
-        await API.post("/api/approval/approve", {
-          name,
-          platform: this.approvalTarget(),
-          caption,
-        });
+        await API.post("/api/approval/approve", { name, platform, caption });
       } else if (action === "mark-rejected" || action === "reject") {
-        await API.post("/api/approval/mark-rejected", {
-          name,
-          platform: this.approvalTarget(),
-        });
+        if (reason.trim()) {
+          await API.post("/api/approval/send-review", { name, platform, reason });
+        }
+        await API.post("/api/approval/mark-rejected", { name, platform });
       } else if (action === "mark-posted") {
-        await API.post("/api/approval/mark-posted", {
-          name,
-          platform: this.approvalTarget(),
-        });
+        await API.post("/api/approval/mark-posted", { name, platform });
       } else if (action === "unmark-posted") {
-        await API.post("/api/approval/unmark-posted", {
-          name,
-          platform: this.approvalTarget(),
-        });
-      } else {
-        await API.post("/api/approval/reject", { name });
+        await API.post("/api/approval/unmark-posted", { name, platform });
       }
       await this.loadApproval();
       this.refresh();
