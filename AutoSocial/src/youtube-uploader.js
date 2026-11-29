@@ -323,12 +323,22 @@ async function clickNext(page) {
 
 async function setVisibilityAndPublish(page) {
   const visibilityOptions = [
+    page.locator('tp-yt-paper-radio-button[name="VIDEO_VISIBILITY_PUBLIC"]'),
     page.getByRole("radio", { name: uiLabels.pattern("youtubePublic") }),
     page.locator('tp-yt-paper-radio-button').filter({ hasText: uiLabels.pattern("youtubePublic") }),
+    page.locator("input[type='radio'][value='PUBLIC']"),
   ];
-  for (const option of visibilityOptions) {
-    const clicked = await clickFirstVisibleEnabledLocator(page, option);
-    if (clicked) break;
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    let picked = false;
+    for (const option of visibilityOptions) {
+      const clicked = await clickFirstVisibleEnabledLocator(page, option);
+      if (clicked) {
+        picked = true;
+        break;
+      }
+    }
+    if (picked) break;
+    await page.waitForTimeout(1000);
   }
 
   const publishButtons = [

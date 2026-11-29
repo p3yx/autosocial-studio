@@ -261,6 +261,17 @@ async function clickNextButtons(page) {
   }
 }
 
+async function dismissCaptionOverlays(page) {
+  for (const name of [/\bgot it\b/i, /\bgot it!\b/i, /^ok$/i]) {
+    const button = page.getByRole("button", { name }).first();
+    if ((await button.count()) === 0) continue;
+    const visible = await button.isVisible().catch(() => false);
+    if (!visible) continue;
+    await button.click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(300);
+  }
+}
+
 async function setCaption(page, caption) {
   if (!caption) return;
   const candidates = [
@@ -275,9 +286,7 @@ async function setCaption(page, caption) {
     if ((await target.count()) === 0) continue;
     try {
       await target.click({ timeout: 8000 });
-      await page.keyboard.press("Control+A");
-      await page.keyboard.press("Delete");
-      await target.type(caption, { delay: 10 });
+      await target.fill(caption, { timeout: 10000 });
       return;
     } catch {
       // next
@@ -357,6 +366,7 @@ async function uploadVideo({ videoPath, caption, accountId }) {
     await gotoUploadPage(page);
     await setVideoFile(page, absoluteVideoPath);
     await page.waitForTimeout(Math.max(config.postDelayMs, 5000));
+    await dismissCaptionOverlays(page);
     await clickNextButtons(page);
     await dismissInstagramDialogs(page);
     await setCaption(page, caption || config.defaultCaption);
