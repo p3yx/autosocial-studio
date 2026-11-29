@@ -139,7 +139,8 @@ async function createServer() {
 
   app.use(express.json());
   app.use(createDashboardRequestGuard());
-  app.use(express.static(path.join(__dirname, "..", "web")));
+  // Revalidate static assets on every load so layout fixes reach cached clients quickly.
+  app.use(express.static(path.join(__dirname, "..", "web"), { maxAge: 0 }));
 
   // TikTok endpoints (profile-aware)
 
