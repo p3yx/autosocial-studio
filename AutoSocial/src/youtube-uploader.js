@@ -119,7 +119,13 @@ async function openUploadDialog(page) {
 }
 
 async function setVideoFile(page, videoPath) {
-  await openUploadDialog(page);
+  const dialogOpened = await openUploadDialog(page);
+
+  const primaryInput = page.locator('input[type="file"]').first();
+  if (dialogOpened && (await primaryInput.count()) > 0) {
+    await primaryInput.setInputFiles(videoPath);
+    return;
+  }
 
   const tryViaFileChooser = async () => {
     const triggers = [
