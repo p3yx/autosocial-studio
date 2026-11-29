@@ -339,15 +339,21 @@ async function dismissInstagramDialogs(page) {
 }
 
 async function waitForPostConfirmation(page, startedUrl) {
-  // Wait up to 60 * 1500ms = 90 seconds for upload processing
-  for (let i = 0; i < 60; i += 1) {
+  let sawSharing = false;
+  for (let i = 0; i < 90; i += 1) {
     await dismissInstagramDialogs(page);
-    const text = await page.locator("body").innerText().catch(() => "");
+    const text = (await page.locator("body").innerText().catch(() => "")) || "";
     const reelsNotice = /video posts are now shared as reels/i.test(text);
+    if (/sharing|membagikan|memproses/i.test(text)) {
+      sawSharing = true;
+    }
+    if (sawSharing && (await page.locator('[role="dialog"]').count()) === 0) {
+      return { ok: true };
+    }
     if (!reelsNotice && uiLabels.pattern("posted").test(text)) {
       return { ok: true };
     }
-    if (uiLabels.pattern("error").test(text)) {
+    if (!sawSharing && uiLabels.pattern("error").test(text)) {
       return { ok: false, reason: "Instagram reported an error while posting." };
     }
 

@@ -7,8 +7,17 @@ const LABELS = {
   next: ["next", "weiter"],
   captionAttribute: ["caption", "beschreib"],
   share: ["share", "post", "publish", "teilen", "posten"],
-  posted: ["shared", "posted", "geteilt", "ver\u00f6ffentlicht", "beitrag wurde geteilt"],
-  error: ["error", "failed", "couldn't", "fehler", "nicht m\u00f6glich", "konnte nicht"],
+  posted: [
+    "shared",
+    "posted",
+    "dibagikan",
+    "terbagi",
+    "selesai",
+    "geteilt",
+    "ver\u00f6ffentlicht",
+    "beitrag wurde geteilt",
+  ],
+  error: ["error", "failed", "gagal", "couldn't", "fehler", "nicht m\u00f6glich", "konnte nicht"],
 
   youtubeCreate: ["create", "erstellen", "buat"],
   youtubeUploadVideo: [

@@ -85,7 +85,7 @@ const config = {
   uploadPageUrl:
     process.env.TIKTOK_UPLOAD_URL || "https://www.tiktok.com/tiktokstudio/upload",
   instagramUploadPageUrl:
-    process.env.INSTAGRAM_UPLOAD_URL || "https://www.instagram.com/create/style/",
+    process.env.INSTAGRAM_UPLOAD_URL || "https://www.instagram.com/create/reel/",
   youtubeUploadPageUrl:
     process.env.YOUTUBE_UPLOAD_URL || "https://studio.youtube.com",
   dashboardHost: process.env.DASHBOARD_HOST || "127.0.0.1",
