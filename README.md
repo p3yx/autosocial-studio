@@ -13,6 +13,8 @@ Jembatan MCP dari OpenCode ke dashboard lokal AutoSocial.
 
 Dashboard sudah berjalan sebagai proses detached di `http://127.0.0.1:3001`.
 
+Akses publik: `https://autosocial.animexid.web.id` — route "Published application" pada tunnel Cloudflare `apkspy-pc` (ID `ea65450c-10c6-4e21-b2cf-4345aa0412eb`), service `http://127.0.0.1:3001`. DNS CNAME dibuat otomatis oleh Cloudflare. Sama seperti `opencode.animexid.web.id`, hostname ini belum memakai Cloudflare Access.
+
 Kalau perlu start ulang:
 
 ```powershell
