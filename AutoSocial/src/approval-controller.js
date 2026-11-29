@@ -291,10 +291,15 @@ class ApprovalController {
     const videos = await listQueueVideos(dir);
     const state = await this.loadState();
     const items = [];
+    const seenHashes = new Set();
 
     for (const video of videos) {
-      const stat = await fs.stat(video);
       const hash = await hashFile(video);
+      if (seenHashes.has(hash)) {
+        continue;
+      }
+      seenHashes.add(hash);
+      const stat = await fs.stat(video);
       const record = state.videos[hash] || { name: path.basename(video) };
       const posted = Array.isArray(record.postedPlatforms) ? [...record.postedPlatforms] : [];
       items.push({

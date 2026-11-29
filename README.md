@@ -18,12 +18,12 @@ Akses publik: `https://autosocial.animexid.web.id` — route "Published applicat
 Kalau perlu start ulang:
 
 ```powershell
-D:\video-konten\autosocial\start-dashboard.ps1
+D:\video-konten\autosocial\restart-autosocial.ps1
 ```
 
 Atau dari folder `AutoSocial`: `npm run dashboard`. Script di atas menjalankan dashboard sebagai proses detached dan otomatis mengecek port 3001.
 
-Catatan: `opencode service restart` kadang ikut mematikan proses dashboard. Kalau itu terjadi, jalankan script di atas lagi (MCP server sendiri akan otomatis tersambung kembali).
+Penting: jangan pernah menjalankan `opencode service restart` hanya untuk me-restart AutoSocial. Script di atas hanya menghentikan proses dashboard AutoSocial dan tidak menyentuh service OpenCode. Kalau MCP perlu dimuat ulang setelah mengubah `index.js`, gunakan `/reload` atau `/mcps` di TUI — bukan restart service.
 
 ## Konfigurasi penting (`AutoSocial/.env`)
 
@@ -59,6 +59,6 @@ Tool `login` dengan `action: "start"` membuka jendela Chrome untuk login manual;
 
 ## Catatan
 
-- Perubahan pada `index.js` butuh reload MCP (`/reload` di TUI atau `opencode service restart`).
+- Perubahan pada `index.js` butuh reload MCP lewat `/reload` atau `/mcps` di TUI. Jangan restart service OpenCode untuk keperluan AutoSocial.
 - Route TikTok berbeda dari Instagram/YouTube; sudah ditangani helper `route()` di `index.js`.
 - Port 3000 sengaja tidak dipakai.
