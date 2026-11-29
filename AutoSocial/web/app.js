@@ -1368,8 +1368,8 @@ const UI = {
         }
 
         cards.push(`
-          <div class="card" style="border-left:3px solid ${meta.color};">
-            <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+          <div class="card overview-platform-card" style="border-left:3px solid ${meta.color};">
+            <div class="overview-platform-header">
               <div class="brand-icon" style="background:${meta.bg}; width:34px; height:34px; font-size:18px;">
                 <i class="ph ${meta.icon}"></i>
               </div>
@@ -1380,7 +1380,7 @@ const UI = {
                 </div>
               </div>
             </div>
-            <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; text-align:center;">
+            <div class="overview-platform-stats">
               <div>
                 <div style="font-size:22px; font-weight:700;">${pending}</div>
                 <div style="font-size:11px; color:var(--text-muted);">Pending</div>
@@ -1404,12 +1404,12 @@ const UI = {
 
       if (cards.length > 0) {
         profileSections.push(`
-          <div style="margin-bottom:22px;">
-            <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:14px; font-weight:600; color:var(--text-primary);">
+          <div class="overview-profile-section">
+            <div class="overview-profile-title">
               <i class="ph ph-user"></i>
               <span>${escapeHtml(profileName)}</span>
             </div>
-            <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px;">
+            <div class="overview-platform-grid">
               ${cards.join("")}
             </div>
           </div>

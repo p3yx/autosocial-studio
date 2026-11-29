@@ -37,6 +37,18 @@ async function setVideoFile(page, videoPath) {
   await fileInput.setInputFiles(videoPath);
 }
 
+async function dismissCaptionOverlays(page) {
+  // TikTok Studio bisa membuka popup "Got it" yang menutup kolom Description.
+  for (const name of [/\bgot it\b/i, /\bgot it!\b/i]) {
+    const button = page.getByRole("button", { name }).first();
+    if ((await button.count()) === 0) continue;
+    const visible = await button.isVisible().catch(() => false);
+    if (!visible) continue;
+    await button.click({ timeout: 3000 }).catch(() => { });
+    await page.waitForTimeout(300);
+  }
+}
+
 async function setCaption(page, caption) {
   if (!caption) {
     return;
