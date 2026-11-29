@@ -668,6 +668,14 @@ async function createServer() {
     }
   });
 
+  app.post("/api/approval/mark-rejected", async (req, res) => {
+    try {
+      res.json(await approval.markRejected(req.body?.name, req.body?.platform));
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
   app.post("/api/approval/unmark-posted", async (req, res) => {
     try {
       res.json(await approval.unmarkPosted(req.body?.name, req.body?.platform));
@@ -704,7 +712,7 @@ async function createServer() {
 
   app.post("/api/approval/reject", async (req, res) => {
     try {
-      res.json(await approval.reject(req.body?.name));
+      res.json(await approval.reject(req.body?.name, req.body?.platform));
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
     }

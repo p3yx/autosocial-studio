@@ -140,6 +140,12 @@ server.registerTool("approval_mark_posted", {
 }, async ({ name, platform }) =>
   text(await api("POST", "/api/approval/mark-posted", { name, platform })));
 
+server.registerTool("approval_mark_rejected", {
+  description: "Tandai video ditolak untuk platform tertentu",
+  inputSchema: { name: z.string().min(1), platform: PLATFORM },
+}, async ({ name, platform }) =>
+  text(await api("POST", "/api/approval/mark-rejected", { name, platform })));
+
 server.registerTool("approval_unmark_posted", {
   description: "Hapus tanda sudah dipost untuk platform tertentu",
   inputSchema: { name: z.string().min(1), platform: PLATFORM },

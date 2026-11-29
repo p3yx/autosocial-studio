@@ -36,6 +36,19 @@ async function hashFile(filePath) {
   return crypto.createHash("sha256").update(data).digest("hex");
 }
 
+async function copyFileSafe(source, targetDir) {
+  const name = path.basename(source);
+  let target = path.join(targetDir, name);
+  try {
+    await fs.access(target);
+    target = path.join(targetDir, `${timestamp()}_${name}`);
+  } catch {
+    // target does not exist yet
+  }
+  await fs.copyFile(source, target);
+  return target;
+}
+
 async function moveFile(source, targetDir, prefix = "") {
   const name = `${prefix}${path.basename(source)}`;
   const target = path.join(targetDir, name);
@@ -154,6 +167,25 @@ class ApprovalController {
     return { ok: true, hash, postedPlatforms: record.postedPlatforms };
   }
 
+  async markRejected(name, platform) {
+    if (!PLATFORMS.includes(platform)) {
+      throw new Error("Unsupported platform.");
+    }
+    const source = await this.videoPath(name);
+    const hash = await hashFile(source);
+    const state = await this.loadState();
+    const record = state.videos[hash] || { name: path.basename(source) };
+    record.name = path.basename(source);
+    record.rejectedPlatforms = Array.isArray(record.rejectedPlatforms) ? record.rejectedPlatforms : [];
+    if (!record.rejectedPlatforms.includes(platform)) {
+      record.rejectedPlatforms.push(platform);
+    }
+    record.approvedPlatforms = (record.approvedPlatforms || []).filter((p) => p !== platform);
+    state.videos[hash] = record;
+    await this.saveState(state);
+    return { ok: true, rejectedPlatforms: record.rejectedPlatforms };
+  }
+
   async unmarkPosted(name, platform) {
     if (!PLATFORMS.includes(platform)) {
       throw new Error("Unsupported platform.");
@@ -165,8 +197,13 @@ class ApprovalController {
     if (record) {
       record.postedPlatforms = (record.postedPlatforms || []).filter((p) => p !== platform);
       record.approvedPlatforms = (record.approvedPlatforms || []).filter((p) => p !== platform);
+      record.rejectedPlatforms = (record.rejectedPlatforms || []).filter((p) => p !== platform);
       if (record.postedPlatforms.length === 0) delete record.postedAt;
-      if (record.postedPlatforms.length === 0 && (record.approvedPlatforms || []).length === 0) {
+      const remaining =
+        record.postedPlatforms.length +
+        record.approvedPlatforms.length +
+        record.rejectedPlatforms.length;
+      if (remaining === 0) {
         delete state.videos[hash];
       } else {
         state.videos[hash] = record;
@@ -213,6 +250,7 @@ class ApprovalController {
         postedPlatforms: posted,
         postedAt: record.postedAt || null,
         approvedPlatforms: Array.isArray(record.approvedPlatforms) ? record.approvedPlatforms : [],
+        rejectedPlatforms: Array.isArray(record.rejectedPlatforms) ? record.rejectedPlatforms : [],
       });
     }
     if (stateChanged) {
@@ -250,6 +288,7 @@ class ApprovalController {
     const record = state.videos[hash] || { name: path.basename(source) };
     const postedPlatforms = Array.isArray(record.postedPlatforms) ? record.postedPlatforms : [];
     const approvedPlatforms = Array.isArray(record.approvedPlatforms) ? record.approvedPlatforms : [];
+    const rejectedPlatforms = Array.isArray(record.rejectedPlatforms) ? record.rejectedPlatforms : [];
     if (postedPlatforms.includes(platform)) {
       throw new Error(`Already posted to ${platform}.`);
     }
@@ -258,6 +297,7 @@ class ApprovalController {
     }
     record.name = path.basename(source);
     record.approvedPlatforms = [...approvedPlatforms, platform];
+    record.rejectedPlatforms = rejectedPlatforms.filter((p) => p !== platform);
     record.approvedAt = new Date().toISOString();
     state.videos[hash] = record;
     await this.saveState(state);
@@ -266,32 +306,20 @@ class ApprovalController {
     const pendingDir = getAccountQueueDirs(active.id)[platform].pending;
     await fs.mkdir(pendingDir, { recursive: true });
 
-    const moved = [];
+    const copied = [];
     for (const candidate of [source, ...getCaptionPaths(source)]) {
       try {
         await fs.access(candidate);
       } catch {
         continue;
       }
-      moved.push(path.basename(await moveFile(candidate, pendingDir)));
+      copied.push(path.basename(await copyFileSafe(candidate, pendingDir)));
     }
-    return { ok: true, moved, platform };
+    return { ok: true, copied, platform };
   }
 
-  async reject(name) {
-    const source = await this.videoPath(name);
-    const archiveDir = path.join(await this.ensureDir(), "rejected");
-    await fs.mkdir(archiveDir, { recursive: true });
-    const stamp = timestamp();
-    for (const candidate of [source, ...getCaptionPaths(source)]) {
-      try {
-        await fs.access(candidate);
-      } catch {
-        continue;
-      }
-      await moveFile(candidate, archiveDir, `${stamp}_`);
-    }
-    return { ok: true };
+  async reject(name, platform) {
+    return this.markRejected(name, platform);
   }
 
   async pullFromPending(platform) {

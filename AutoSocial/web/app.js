@@ -1366,6 +1366,26 @@ const UI = {
             </div>
             <span class="status-badge ${postedPlatforms.length ? "active" : ""}">${escapeHtml(badge)}</span>
           </div>
+          <div class="approval-chips">
+            ${["tiktok", "instagram", "youtube"]
+              .map((p) => {
+                const short = { tiktok: "TT", instagram: "IG", youtube: "YT" }[p];
+                let state = "pending";
+                let cls = "";
+                if (postedPlatforms.includes(p)) {
+                  state = "posted";
+                  cls = "ok";
+                } else if ((item.rejectedPlatforms || []).includes(p)) {
+                  state = "rejected";
+                  cls = "bad";
+                } else if ((item.approvedPlatforms || []).includes(p)) {
+                  state = "queued";
+                  cls = "warn";
+                }
+                return `<span class="approval-chip ${cls}">${short}: ${state}</span>`;
+              })
+              .join("")}
+          </div>
           <video controls preload="metadata" playsinline
             src="/api/approval/video?name=${encoded}"></video>
           <div class="approval-caption-label">Caption</div>
@@ -1374,7 +1394,7 @@ const UI = {
           <div class="approval-card-actions">
             ${targetPosted
               ? `<button class="control-btn-small" data-approval-action="unmark-posted" data-name="${name}">
-                   <i class="ph ph-arrow-counter-clockwise"></i> Mark as not posted (${escapeHtml(target)})
+                   <i class="ph ph-arrow-counter-clockwise"></i> Reset status (${escapeHtml(target)})
                  </button>`
               : `<button class="control-btn-small primary" data-approval-action="approve" data-name="${name}">
                    <i class="ph ph-check"></i> Approve &amp; queue
@@ -1382,8 +1402,8 @@ const UI = {
                  <button class="control-btn-small" data-approval-action="mark-posted" data-name="${name}">
                    <i class="ph ph-check-circle"></i> Mark as posted (${escapeHtml(target)})
                  </button>
-                 <button class="control-btn-small danger" data-approval-action="reject" data-name="${name}">
-                   <i class="ph ph-x"></i> Reject
+                 <button class="control-btn-small danger" data-approval-action="mark-rejected" data-name="${name}">
+                   <i class="ph ph-x"></i> Reject (${escapeHtml(target)})
                  </button>`}
           </div>
         </article>
@@ -1405,6 +1425,11 @@ const UI = {
           name,
           platform: this.approvalTarget(),
           caption,
+        });
+      } else if (action === "mark-rejected" || action === "reject") {
+        await API.post("/api/approval/mark-rejected", {
+          name,
+          platform: this.approvalTarget(),
         });
       } else if (action === "mark-posted") {
         await API.post("/api/approval/mark-posted", {

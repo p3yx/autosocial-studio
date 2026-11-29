@@ -641,6 +641,35 @@ select.brand-select {
   overflow-wrap: anywhere;
 }
 
+.approval-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.approval-chip {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+}
+
+.approval-chip.ok {
+  color: var(--status-good);
+  border-color: var(--status-good);
+}
+
+.approval-chip.warn {
+  color: var(--status-warn);
+  border-color: var(--status-warn);
+}
+
+.approval-chip.bad {
+  color: var(--status-bad);
+  border-color: var(--status-bad);
+}
+
 .approval-card video {
   width: 100%;
   max-height: 420px;
