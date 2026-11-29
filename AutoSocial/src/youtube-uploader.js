@@ -328,10 +328,12 @@ async function clickNext(page) {
 }
 
 async function setVisibilityAndPublish(page) {
+  // Match the label exactly: "publik" is also a substring of "tidak publik".
+  const publicLabel = /^\s*(public|publik|\u00f6ffentlich)\s*$/i;
   const visibilityOptions = [
     page.locator('tp-yt-paper-radio-button[name="VIDEO_VISIBILITY_PUBLIC"]'),
-    page.getByRole("radio", { name: uiLabels.pattern("youtubePublic") }),
-    page.locator('tp-yt-paper-radio-button').filter({ hasText: uiLabels.pattern("youtubePublic") }),
+    page.getByRole("radio", { name: publicLabel }),
+    page.locator('tp-yt-paper-radio-button').filter({ hasText: publicLabel }),
     page.locator("input[type='radio'][value='PUBLIC']"),
   ];
   for (let attempt = 0; attempt < 15; attempt += 1) {
