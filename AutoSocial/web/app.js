@@ -355,7 +355,19 @@ const UI = {
       });
     }
     if (this.els.approvalList) {
+      this.els.approvalList.addEventListener("pointerdown", (event) => {
+        if (event.target.closest("video")) {
+          this.approvalScrollY = window.scrollY;
+        }
+      }, true);
       this.els.approvalList.addEventListener("click", (event) => {
+        if (event.target.closest("video")) {
+          const y = this.approvalScrollY;
+          if (typeof y === "number") {
+            requestAnimationFrame(() => window.scrollTo(0, y));
+          }
+          return;
+        }
         const button = event.target.closest("button[data-approval-action]");
         if (!button) return;
         this.handleApprovalAction(button.dataset.approvalAction, button.dataset.name);
