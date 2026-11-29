@@ -12,6 +12,9 @@ node_modules/
 # Runtime queue data
 queue/
 
+# Approval staging videos
+AutoSocial/video-siap-post/
+
 # Logs created by start-dashboard.ps1
 dashboard.log
 dashboard.err.log
