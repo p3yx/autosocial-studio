@@ -170,15 +170,17 @@ async function ensureCreateFlowInput(page) {
   // letterboxed when viewed from the Reels tab.
   const reelPattern = uiLabels.pattern("instagramReelFormat");
   const dialog = page.locator('[role="dialog"]').last();
-  const scope = (await dialog.count()) > 0 ? dialog : page;
-  const formatPickers = [
-    scope.getByText(reelPattern, { exact: true }),
-    scope.getByRole("button", { name: reelPattern }),
-    scope.getByRole("menuitem", { name: reelPattern }),
-    scope.locator('[role="menuitem"], [role="option"], button, a').filter({
-      hasText: reelPattern,
-    }),
-  ];
+  const formatPickers = [];
+  if ((await dialog.count()) > 0) {
+    formatPickers.push(
+      dialog.getByRole("menuitem", { name: reelPattern }),
+      dialog.getByRole("button", { name: reelPattern }),
+      dialog.getByRole("radio", { name: reelPattern }),
+      dialog.locator('[role="menuitem"], [role="option"], button').filter({
+        hasText: reelPattern,
+      })
+    );
+  }
   for (const picker of formatPickers) {
     const clicked = await clickFirstVisibleEnabledLocator(page, picker);
     if (!clicked) continue;
