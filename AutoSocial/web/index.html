@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AutoSocial Studio</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet">
@@ -45,6 +45,10 @@
         <button class="nav-item active" data-view="overview">
           <i class="ph ph-squares-four"></i>
           <span>Overview</span>
+        </button>
+        <button class="nav-item" data-view="approval">
+          <i class="ph ph-check-circle"></i>
+          <span>Approval</span>
         </button>
 
         <div class="nav-label">Auto Post</div>
@@ -141,6 +145,27 @@
             <!-- JS Populates this -->
           </div>
         </div>
+      </section>
+
+      <!-- View: Approval -->
+      <section id="view-approval" class="view-section">
+        <header class="view-header">
+          <div>
+            <h2>Content Approval</h2>
+            <span class="view-subtitle">Preview videos, edit the caption, then approve to move them into the posting queue. Rejected videos are archived.</span>
+          </div>
+          <div class="approval-actions">
+            <select id="approvalPlatform" class="control-input">
+              <option value="all">All platforms</option>
+              <option value="tiktok">TikTok</option>
+              <option value="instagram">Instagram</option>
+              <option value="youtube">YouTube</option>
+            </select>
+            <button id="approvalRefreshBtn" class="control-btn-small">Refresh</button>
+            <button id="approvalPullBtn" class="control-btn-small primary">Pull from Pending</button>
+          </div>
+        </header>
+        <div id="approvalList" class="approval-list"></div>
       </section>
 
       <!-- View: Accounts -->
@@ -828,7 +853,7 @@
       </section>
     </main>
   </div>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 
 </html>

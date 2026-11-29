@@ -8,6 +8,7 @@ const { ensureDirectories } = require("./fs-utils");
 const { UniquifierController } = require("./uniquifier-controller");
 const { AutoDownloadController } = require("./autodownload-controller");
 const { ProfileDownloadController } = require("./profile-download-controller");
+const { ApprovalController } = require("./approval-controller");
 const { getDaemons, getAllStatus } = require("./daemon-registry");
 const { migrateQueueIfNeeded } = require("./migrate-queue");
 const { createDashboardRequestGuard } = require("./request-guard");
@@ -136,6 +137,7 @@ async function createServer() {
   const uniquifier = new UniquifierController();
   const autoDownloader = new AutoDownloadController();
   const profileDownloader = new ProfileDownloadController();
+  const approval = new ApprovalController();
 
   app.use(express.json());
   app.use(createDashboardRequestGuard());
@@ -627,6 +629,52 @@ async function createServer() {
       const status = profileDownloader.getStatus();
       await openFolder(status.downloadsDir);
       res.json({ ok: true });
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  // Content approval endpoints
+
+  app.get("/api/approval/list", async (req, res) => {
+    try {
+      res.json(await approval.list());
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.get("/api/approval/video", async (req, res) => {
+    try {
+      const videoPath = await approval.videoPath(req.query.platform, req.query.name);
+      res.sendFile(videoPath);
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.post("/api/approval/approve", async (req, res) => {
+    try {
+      const { platform, name, caption } = req.body || {};
+      res.json(await approval.approve(platform, name, caption));
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.post("/api/approval/reject", async (req, res) => {
+    try {
+      const { platform, name } = req.body || {};
+      res.json(await approval.reject(platform, name));
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.post("/api/approval/pull", async (req, res) => {
+    try {
+      const { platform } = req.body || {};
+      res.json(await approval.pullFromPending(platform));
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
     }

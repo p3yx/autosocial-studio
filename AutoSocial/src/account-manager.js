@@ -81,7 +81,7 @@ async function getState() {
 // Queue directory helpers
 
 const PLATFORMS = ["tiktok", "instagram", "youtube"];
-const SUBDIRS = ["pending", "posted", "failed"];
+const SUBDIRS = ["approval", "pending", "posted", "failed", "rejected"];
 
 function getAccountQueueDirs(accountId) {
   const base = path.resolve(config.projectRoot, "queue", accountId);

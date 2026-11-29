@@ -63,6 +63,7 @@ const UI = {
     instagram: false,
     youtube: false,
   },
+  approvalData: {},
 
   els: {
     brandSelect: document.getElementById("brandSelect"),
@@ -88,6 +89,10 @@ const UI = {
     failedCount: document.getElementById("failedCount"),
     activeAccountsCount: document.getElementById("activeAccountsCount"),
     overviewProfilesContainer: document.getElementById("overviewProfilesContainer"),
+    approvalList: document.getElementById("approvalList"),
+    approvalPlatform: document.getElementById("approvalPlatform"),
+    approvalRefreshBtn: document.getElementById("approvalRefreshBtn"),
+    approvalPullBtn: document.getElementById("approvalPullBtn"),
 
     ttQueueList: document.getElementById("ttQueueList"),
     logsContainer: document.getElementById("logsContainer"),
@@ -308,7 +313,31 @@ const UI = {
       if (event.detail?.viewName === "setup") {
         this.refreshSetupHealth();
       }
+      if (event.detail?.viewName === "approval") {
+        this.loadApproval();
+      }
     });
+
+    if (this.els.approvalRefreshBtn) {
+      this.els.approvalRefreshBtn.addEventListener("click", () => this.loadApproval());
+    }
+    if (this.els.approvalPullBtn) {
+      this.els.approvalPullBtn.addEventListener("click", () => this.handleApprovalPull());
+    }
+    if (this.els.approvalPlatform) {
+      this.els.approvalPlatform.addEventListener("change", () => this.renderApproval());
+    }
+    if (this.els.approvalList) {
+      this.els.approvalList.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-approval-action]");
+        if (!button) return;
+        this.handleApprovalAction(
+          button.dataset.approvalAction,
+          button.dataset.platform,
+          button.dataset.name
+        );
+      });
+    }
 
     if (this.els.ttSoundQuerySaveBtn) {
       this.els.ttSoundQuerySaveBtn.addEventListener("click", () =>
@@ -1266,6 +1295,103 @@ const UI = {
       this.els.brandSelect.value = currentValue;
     } else {
       this.els.brandSelect.value = activeAccountId;
+    }
+  },
+
+  approvalPlatforms() {
+    const selected = this.els.approvalPlatform?.value || "all";
+    return selected === "all" ? ["tiktok", "instagram", "youtube"] : [selected];
+  },
+
+  async loadApproval() {
+    const container = this.els.approvalList;
+    if (!container) return;
+    container.innerHTML = '<div class="approval-empty">Loading...</div>';
+    try {
+      this.approvalData = await API.get("/api/approval/list");
+      this.renderApproval();
+    } catch (error) {
+      container.innerHTML = `<div class="approval-empty error">${escapeHtml(error.message)}</div>`;
+    }
+  },
+
+  renderApproval() {
+    const container = this.els.approvalList;
+    if (!container) return;
+    const labels = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
+    const cards = [];
+    for (const platform of this.approvalPlatforms()) {
+      for (const item of this.approvalData?.[platform] || []) {
+        const name = escapeHtml(item.name);
+        const encoded = encodeURIComponent(item.name);
+        const size = Number(item.size || 0);
+        const sizeText =
+          size >= 1024 * 1024
+            ? `${(size / (1024 * 1024)).toFixed(1)} MB`
+            : `${Math.max(1, Math.round(size / 1024))} KB`;
+        cards.push(`
+          <article class="card approval-card">
+            <div class="approval-card-header">
+              <div>
+                <strong>${labels[platform] || platform}</strong>
+                <div class="approval-meta">${name} - ${sizeText}</div>
+              </div>
+              <span class="status-badge">Pending review</span>
+            </div>
+            <video controls preload="metadata" playsinline
+              src="/api/approval/video?platform=${platform}&name=${encoded}"></video>
+            <div class="approval-caption-label">Caption</div>
+            <textarea class="control-input approval-caption" data-platform="${platform}" data-name="${name}"
+              placeholder="Write a caption for this video...">${escapeHtml(item.caption || "")}</textarea>
+            <div class="approval-card-actions">
+              <button class="control-btn-small primary" data-approval-action="approve" data-platform="${platform}" data-name="${name}">
+                <i class="ph ph-check"></i> Approve &amp; queue
+              </button>
+              <button class="control-btn-small danger" data-approval-action="reject" data-platform="${platform}" data-name="${name}">
+                <i class="ph ph-x"></i> Reject
+              </button>
+            </div>
+          </article>
+        `);
+      }
+    }
+    container.innerHTML = cards.length
+      ? cards.join("")
+      : '<div class="approval-empty">No videos waiting for approval. Drop videos into the approval folder or pull them from Pending.</div>';
+  },
+
+  async handleApprovalAction(action, platform, name) {
+    const captionBox = Array.from(
+      this.els.approvalList?.querySelectorAll(".approval-caption") || []
+    ).find((el) => el.dataset.platform === platform && el.dataset.name === name);
+    const caption = captionBox?.value || "";
+    try {
+      if (action === "approve") {
+        await API.post("/api/approval/approve", { platform, name, caption });
+      } else {
+        await API.post("/api/approval/reject", { platform, name });
+      }
+      await this.loadApproval();
+      this.refresh();
+    } catch (error) {
+      alert(`Approval action failed: ${error.message}`);
+    }
+  },
+
+  async handleApprovalPull() {
+    try {
+      let moved = 0;
+      for (const platform of this.approvalPlatforms()) {
+        const result = await API.post("/api/approval/pull", { platform });
+        moved += Number(result?.moved || 0);
+      }
+      this.refresh();
+      await this.loadApproval();
+      if (moved === 0) {
+        alert("No pending videos found for the selected platform(s).");
+      }
+    } catch (error) {
+      alert(`Could not pull videos: ${error.message}`);
     }
   },
 

@@ -65,6 +65,7 @@ async function getNextQueuedItem(queueDir) {
 module.exports = {
   getNextQueuedItem,
   getCaptionPaths,
+  readCaption,
   listQueueVideos,
   VIDEO_EXTENSIONS,
 };

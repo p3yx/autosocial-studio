@@ -598,6 +598,84 @@ select.brand-select {
   text-align: center;
 }
 
+/* Content approval */
+.approval-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.approval-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.approval-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.approval-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.approval-card-header strong {
+  font-size: 15px;
+}
+
+.approval-meta {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.approval-card video {
+  width: 100%;
+  max-height: 420px;
+  border-radius: 8px;
+  background: #000;
+}
+
+.approval-caption-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.approval-caption {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+}
+
+.approval-card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.approval-empty {
+  padding: 32px;
+  text-align: center;
+  color: var(--text-muted);
+  border: 1px dashed var(--border-color);
+  border-radius: 12px;
+}
+
+.approval-empty.error {
+  color: var(--status-bad);
+}
+
 /* Tables (Accounts View) */
 .data-table {
   width: 100%;
@@ -1138,6 +1216,23 @@ textarea.control-input {
   .data-table td:last-child button {
     display: inline-flex;
     margin: 0 6px 6px 0;
+  }
+
+  .approval-list {
+    grid-template-columns: 1fr;
+  }
+
+  .approval-actions {
+    width: 100%;
+  }
+
+  .approval-actions .control-input {
+    flex: 1;
+    min-width: 140px;
+  }
+
+  .approval-card video {
+    max-height: 320px;
   }
 
   .input-group {
