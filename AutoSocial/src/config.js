@@ -76,7 +76,7 @@ const config = {
   captionModel: String(process.env.CAPTION_MODEL || "hy4-flash-free").trim(),
   headless: getBoolean(process.env.HEADLESS, false),
   postDelayMs: Number(process.env.POST_DELAY_MS || 15000),
-  postPublishHoldMs: Number(process.env.POST_PUBLISH_HOLD_MS || 25000),
+  postPublishHoldMs: Number(process.env.POST_PUBLISH_HOLD_MS || 120000),
   failureHoldMs: Number(process.env.FAILURE_HOLD_MS || 8000),
   autoAddSound: getBoolean(process.env.AUTO_ADD_SOUND, false),
   randomQueueOrder: getBoolean(process.env.RANDOM_QUEUE_ORDER, false),

@@ -363,16 +363,35 @@ async function setVisibilityAndPublish(page) {
   return false;
 }
 
-async function waitForPublishConfirmation(page) {
-  for (let i = 0; i < 40; i += 1) {
+async function waitForPublishConfirmation(page, titleHint) {
+  for (let i = 0; i < 60; i += 1) {
     const bodyText = await page.locator("body").innerText().catch(() => "");
-    if (uiLabels.pattern("youtubePublished").test(bodyText)) {
+    const processing = /pemrosesan video|memproses video|processing video/i.test(bodyText);
+    if (!processing && /diterbitkan|published|terbit/i.test(bodyText)) {
       return { ok: true };
     }
     if (uiLabels.pattern("error").test(bodyText)) {
       return { ok: false, reason: "YouTube reported an error while publishing." };
     }
     await page.waitForTimeout(1500);
+  }
+
+  // Could not see an explicit published message: verify against the channel
+  // content list instead of trusting the processing dialog.
+  const match = page.url().match(/\/channel\/([^/]+)/);
+  if (match) {
+    const contentUrl = `https://studio.youtube.com/channel/${match[1]}/videos`;
+    try {
+      await page.goto(contentUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await page.waitForTimeout(6000);
+      const listText = (await page.locator("body").innerText().catch(() => "")) || "";
+      const hint = String(titleHint || "").toLowerCase();
+      if (hint && listText.toLowerCase().includes(hint)) {
+        return { ok: true };
+      }
+    } catch {
+      // fall through to failure
+    }
   }
   return { ok: false, reason: "No reliable YouTube publish confirmation within timeout." };
 }
@@ -445,7 +464,10 @@ async function uploadVideo({ videoPath, caption, accountId }) {
       throw new Error("Could not find/click YouTube publish button.");
     }
 
-    const confirmation = await waitForPublishConfirmation(page);
+    const confirmation = await waitForPublishConfirmation(
+      page,
+      path.parse(absoluteVideoPath).name
+    );
     if (!confirmation.ok) {
       throw new Error(confirmation.reason);
     }
