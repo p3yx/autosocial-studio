@@ -118,6 +118,37 @@ server.registerTool("login", {
   return text(await api(action === "status" ? "GET" : "POST", suffix));
 });
 
+// --- approval konten ---
+server.registerTool("approval_list", {
+  description: "Daftar video di folder approval beserta status sudah dipost atau belum",
+}, async () => text(await api("GET", "/api/approval/list")));
+
+server.registerTool("approval_set_dir", {
+  description: "Ganti folder approval; daftar video otomatis memakai path baru",
+  inputSchema: { dir: z.string().min(1) },
+}, async ({ dir }) => text(await api("POST", "/api/approval/config", { dir })));
+
+server.registerTool("approval_set_caption", {
+  description: "Tulis caption hasil OpenCode untuk video di folder approval",
+  inputSchema: { name: z.string().min(1), caption: z.string() },
+}, async ({ name, caption }) =>
+  text(await api("POST", "/api/approval/caption", { name, caption })));
+
+server.registerTool("approval_mark_posted", {
+  description: "Tandai video di folder approval sebagai sudah dipost",
+  inputSchema: { name: z.string().min(1) },
+}, async ({ name }) => text(await api("POST", "/api/approval/mark-posted", { name })));
+
+server.registerTool("approval_approve", {
+  description: "Setujui video di folder approval dan pindahkan ke queue platform",
+  inputSchema: {
+    name: z.string().min(1),
+    platform: PLATFORM,
+    caption: z.string().optional(),
+  },
+}, async ({ name, platform, caption }) =>
+  text(await api("POST", "/api/approval/approve", { name, platform, caption })));
+
 // --- jembatan konten: caption hasil agen ditulis ke queue ---
 server.registerTool("write_caption", {
   description: "Tulis sidecar .description untuk video di queue AutoSocial",

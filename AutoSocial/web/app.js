@@ -92,6 +92,7 @@ const UI = {
     approvalList: document.getElementById("approvalList"),
     approvalDir: document.getElementById("approvalDir"),
     approvalTargetPlatform: document.getElementById("approvalTargetPlatform"),
+    approvalShowPosted: document.getElementById("approvalShowPosted"),
     approvalRefreshBtn: document.getElementById("approvalRefreshBtn"),
     approvalPullBtn: document.getElementById("approvalPullBtn"),
 
@@ -321,6 +322,9 @@ const UI = {
 
     if (this.els.approvalTargetPlatform) {
       this.els.approvalTargetPlatform.addEventListener("change", () => this.renderApproval());
+    }
+    if (this.els.approvalShowPosted) {
+      this.els.approvalShowPosted.addEventListener("change", () => this.renderApproval());
     }
     if (this.els.approvalRefreshBtn) {
       this.els.approvalRefreshBtn.addEventListener("click", () => this.loadApproval());
@@ -1332,9 +1336,12 @@ const UI = {
     const container = this.els.approvalList;
     if (!container) return;
     const cards = [];
-    for (const item of this.approvalData?.videos || []) {
+    const showPosted = Boolean(this.els.approvalShowPosted?.checked);
+    const videos = (this.approvalData?.videos || []).filter((item) => showPosted || !item.posted);
+    for (const item of videos) {
       const name = escapeHtml(item.name);
       const encoded = encodeURIComponent(item.name);
+      const posted = Boolean(item.posted);
       const size = Number(item.size || 0);
       const sizeText =
         size >= 1024 * 1024
@@ -1345,9 +1352,9 @@ const UI = {
           <div class="approval-card-header">
             <div>
               <strong>${name}</strong>
-              <div class="approval-meta">${sizeText} - target: ${escapeHtml(this.approvalTarget())}</div>
+              <div class="approval-meta">${sizeText} - ${posted ? "posted" : `target: ${escapeHtml(this.approvalTarget())}`}</div>
             </div>
-            <span class="status-badge">Pending review</span>
+            <span class="status-badge ${posted ? "active" : ""}">${posted ? "Already posted" : "Pending review"}</span>
           </div>
           <video controls preload="metadata" playsinline
             src="/api/approval/video?name=${encoded}"></video>
@@ -1355,12 +1362,19 @@ const UI = {
           <textarea class="control-input approval-caption" data-name="${name}"
             placeholder="Write a caption for this video...">${escapeHtml(item.caption || "")}</textarea>
           <div class="approval-card-actions">
-            <button class="control-btn-small primary" data-approval-action="approve" data-name="${name}">
-              <i class="ph ph-check"></i> Approve &amp; queue
-            </button>
-            <button class="control-btn-small danger" data-approval-action="reject" data-name="${name}">
-              <i class="ph ph-x"></i> Reject
-            </button>
+            ${posted
+              ? `<button class="control-btn-small" data-approval-action="unmark-posted" data-name="${name}">
+                   <i class="ph ph-arrow-counter-clockwise"></i> Mark as not posted
+                 </button>`
+              : `<button class="control-btn-small primary" data-approval-action="approve" data-name="${name}">
+                   <i class="ph ph-check"></i> Approve &amp; queue
+                 </button>
+                 <button class="control-btn-small" data-approval-action="mark-posted" data-name="${name}">
+                   <i class="ph ph-check-circle"></i> Mark as posted
+                 </button>
+                 <button class="control-btn-small danger" data-approval-action="reject" data-name="${name}">
+                   <i class="ph ph-x"></i> Reject
+                 </button>`}
           </div>
         </article>
       `);
@@ -1382,6 +1396,10 @@ const UI = {
           platform: this.approvalTarget(),
           caption,
         });
+      } else if (action === "mark-posted") {
+        await API.post("/api/approval/mark-posted", { name });
+      } else if (action === "unmark-posted") {
+        await API.post("/api/approval/unmark-posted", { name });
       } else {
         await API.post("/api/approval/reject", { name });
       }

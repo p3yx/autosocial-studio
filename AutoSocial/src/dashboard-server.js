@@ -652,6 +652,30 @@ async function createServer() {
     }
   });
 
+  app.post("/api/approval/caption", async (req, res) => {
+    try {
+      res.json(await approval.setCaption(req.body?.name, req.body?.caption));
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.post("/api/approval/mark-posted", async (req, res) => {
+    try {
+      res.json(await approval.markPosted(req.body?.name));
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.post("/api/approval/unmark-posted", async (req, res) => {
+    try {
+      res.json(await approval.unmarkPosted(req.body?.name));
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
   app.get("/api/approval/list", async (req, res) => {
     try {
       res.json(await approval.list());

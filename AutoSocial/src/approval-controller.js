@@ -1,8 +1,10 @@
 const fs = require("fs/promises");
 const path = require("path");
+const crypto = require("crypto");
 const { config } = require("./config");
 const {
   getActiveAccount,
+  getAllAccounts,
   getAccountQueueDirs,
   PLATFORMS,
 } = require("./account-manager");
@@ -23,8 +25,15 @@ function safeName(name) {
   return name;
 }
 
+const STATE_FILE = path.resolve(config.projectRoot, "approval-state.json");
+
 function timestamp() {
   return new Date().toISOString().replace(/[:.]/g, "-");
+}
+
+async function hashFile(filePath) {
+  const data = await fs.readFile(filePath);
+  return crypto.createHash("sha256").update(data).digest("hex");
 }
 
 async function moveFile(source, targetDir, prefix = "") {
@@ -73,18 +82,116 @@ class ApprovalController {
     return this.dir;
   }
 
+  async loadState() {
+    try {
+      const parsed = JSON.parse(await fs.readFile(STATE_FILE, "utf8"));
+      return parsed && typeof parsed === "object" && parsed.videos && typeof parsed.videos === "object"
+        ? parsed
+        : { videos: {} };
+    } catch {
+      return { videos: {} };
+    }
+  }
+
+  async saveState(state) {
+    await fs.writeFile(STATE_FILE, JSON.stringify(state, null, 2), "utf8");
+  }
+
+  async postedHashes() {
+    const hashes = new Set();
+    const accounts = await getAllAccounts();
+    for (const account of accounts) {
+      const dirs = getAccountQueueDirs(account.id);
+      for (const platform of PLATFORMS) {
+        const postedDir = dirs[platform].posted;
+        let entries;
+        try {
+          entries = await fs.readdir(postedDir, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+        for (const entry of entries) {
+          if (!entry.isFile() || !VIDEO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+            continue;
+          }
+          try {
+            hashes.add(await hashFile(path.join(postedDir, entry.name)));
+          } catch {
+            // ignore unreadable files
+          }
+        }
+      }
+    }
+    return hashes;
+  }
+
+  async setCaption(name, caption) {
+    const source = await this.videoPath(name);
+    const [descriptionPath] = getCaptionPaths(source);
+    await fs.writeFile(descriptionPath, String(caption || "").trim(), "utf8");
+    return { ok: true, path: descriptionPath };
+  }
+
+  async markPosted(name) {
+    const source = await this.videoPath(name);
+    const hash = await hashFile(source);
+    const state = await this.loadState();
+    const record = state.videos[hash] || { name };
+    record.name = path.basename(source);
+    record.postedAt = new Date().toISOString();
+    state.videos[hash] = record;
+    await this.saveState(state);
+    return { ok: true, hash, postedAt: record.postedAt };
+  }
+
+  async unmarkPosted(name) {
+    const source = await this.videoPath(name);
+    const hash = await hashFile(source);
+    const state = await this.loadState();
+    const record = state.videos[hash];
+    if (record) {
+      delete record.postedAt;
+      if (!record.approvedAt && !record.platform) {
+        delete state.videos[hash];
+      } else {
+        state.videos[hash] = record;
+      }
+      await this.saveState(state);
+    }
+    return { ok: true };
+  }
+
   async list() {
     const dir = await this.ensureDir();
     const videos = await listQueueVideos(dir);
+    const state = await this.loadState();
+    const postedHashes = await this.postedHashes();
     const items = [];
+    let stateChanged = false;
+
     for (const video of videos) {
       const stat = await fs.stat(video);
+      const hash = await hashFile(video);
+      const record = state.videos[hash];
+      const postedByQueue = postedHashes.has(hash);
+      if (postedByQueue && record && !record.postedAt) {
+        record.postedAt = new Date().toISOString();
+        state.videos[hash] = record;
+        stateChanged = true;
+      }
       items.push({
         name: path.basename(video),
         size: stat.size,
         modifiedAt: stat.mtime.toISOString(),
         caption: await readCaption(video),
+        hash,
+        posted: Boolean(postedByQueue || record?.postedAt),
+        postedAt: record?.postedAt || null,
+        platform: record?.platform || null,
       });
+    }
+    if (stateChanged) {
+      await this.saveState(state);
     }
     return { dir, videos: items };
   }
@@ -112,6 +219,18 @@ class ApprovalController {
       const [descriptionPath] = getCaptionPaths(source);
       await fs.writeFile(descriptionPath, caption.trim(), "utf8");
     }
+
+    const hash = await hashFile(source);
+    const state = await this.loadState();
+    const record = state.videos[hash] || { name: path.basename(source) };
+    if (record.postedAt) {
+      throw new Error("This video is already marked as posted.");
+    }
+    record.name = path.basename(source);
+    record.platform = platform;
+    record.approvedAt = new Date().toISOString();
+    state.videos[hash] = record;
+    await this.saveState(state);
 
     const active = await getActiveAccount();
     const pendingDir = getAccountQueueDirs(active.id)[platform].pending;
