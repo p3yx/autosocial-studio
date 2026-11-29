@@ -259,6 +259,26 @@ class ApprovalController {
     return { ok: true, rejectedPlatforms: record.rejectedPlatforms };
   }
 
+  async deletePending(platform, name) {
+    if (!PLATFORMS.includes(platform)) {
+      throw new Error("Unsupported platform.");
+    }
+    const active = await getActiveAccount();
+    const pendingDir = getAccountQueueDirs(active.id)[platform].pending;
+    const target = path.resolve(pendingDir, safeName(name));
+    if (!target.startsWith(pendingDir + path.sep)) {
+      throw new Error("Invalid path.");
+    }
+    for (const candidate of [target, ...getCaptionPaths(target)]) {
+      try {
+        await fs.unlink(candidate);
+      } catch {
+        // file did not exist
+      }
+    }
+    return { ok: true, name };
+  }
+
   async resetAll(name) {
     if (name) {
       const source = await this.videoPath(name);

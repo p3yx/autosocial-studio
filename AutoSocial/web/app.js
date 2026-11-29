@@ -327,6 +327,29 @@ const UI = {
     if (this.els.approvalShowPosted) {
       this.els.approvalShowPosted.addEventListener("change", () => this.renderApproval());
     }
+    document.addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-queue-delete]");
+      if (!button) return;
+      const list = button.closest(".queue-list");
+      const platformByList = {
+        ttQueueList: "tiktok",
+        igQueueList: "instagram",
+        ytQueueList: "youtube",
+      };
+      const platform = platformByList[list?.id];
+      if (!platform) return;
+      if (!window.confirm(`Hapus video pending "${button.dataset.name}" dari ${platform}?`)) return;
+      try {
+        await API.post("/api/approval/delete-pending", {
+          platform,
+          name: button.dataset.name,
+        });
+        this.refresh();
+      } catch (error) {
+        alert(error.message);
+      }
+    });
+
     if (this.els.approvalRefreshBtn) {
       this.els.approvalRefreshBtn.addEventListener("click", () => this.loadApproval());
     }
@@ -1766,7 +1789,12 @@ const UI = {
           <span>${escapeHtml(videoName)}</span>
           ${hasCaption ? '<span class="status-badge" style="background:rgba(255,255,255,0.1); color:#ccc; border:1px solid #444; margin-left:8px;"><i class="ph ph-text-align-left"></i> Caption</span>' : ''}
         </div>
-        <span class="status-badge active">Pending</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="status-badge active">Pending</span>
+          <button class="control-btn-small danger" data-queue-delete data-name="${escapeHtml(videoName)}" title="Hapus video pending">
+            <i class="ph ph-trash"></i> Hapus
+          </button>
+        </div>
       </div>
     `;
         })
@@ -1865,7 +1893,12 @@ const UI = {
           <span>${escapeHtml(videoName)}</span>
           ${hasCaption ? '<span class="status-badge" style="background:rgba(255,255,255,0.1); color:#ccc; border:1px solid #444; margin-left:8px;"><i class="ph ph-text-align-left"></i> Caption</span>' : ''}
         </div>
-        <span class="status-badge active">Pending</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="status-badge active">Pending</span>
+          <button class="control-btn-small danger" data-queue-delete data-name="${escapeHtml(videoName)}" title="Hapus video pending">
+            <i class="ph ph-trash"></i> Hapus
+          </button>
+        </div>
       </div>
     `;
         })
@@ -1937,7 +1970,12 @@ const UI = {
           <span>${escapeHtml(videoName)}</span>
           ${hasCaption ? '<span class="status-badge" style="background:rgba(255,255,255,0.1); color:#ccc; border:1px solid #444; margin-left:8px;"><i class="ph ph-text-align-left"></i> Caption</span>' : ''}
         </div>
-        <span class="status-badge active">Pending</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="status-badge active">Pending</span>
+          <button class="control-btn-small danger" data-queue-delete data-name="${escapeHtml(videoName)}" title="Hapus video pending">
+            <i class="ph ph-trash"></i> Hapus
+          </button>
+        </div>
       </div>
     `;
         })

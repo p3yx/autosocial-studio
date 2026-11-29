@@ -177,6 +177,12 @@ server.registerTool("approval_send_review", {
 }, async ({ name, platform, reason }) =>
   text(await api("POST", "/api/approval/send-review", { name, platform, reason })));
 
+server.registerTool("approval_delete_pending", {
+  description: "Hapus video beserta caption-nya dari queue pending platform",
+  inputSchema: { platform: PLATFORM, name: z.string().min(1) },
+}, async ({ platform, name }) =>
+  text(await api("POST", "/api/approval/delete-pending", { platform, name })));
+
 server.registerTool("approval_reset_all", {
   description: "Reset semua status platform untuk satu video, atau semua video jika nama tidak diisi",
   inputSchema: { name: z.string().min(1).optional() },

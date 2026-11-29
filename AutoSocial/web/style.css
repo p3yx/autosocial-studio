@@ -929,6 +929,25 @@ textarea.control-input {
   box-shadow: 0 0 8px var(--status-good);
 }
 
+/* Auto Download settings */
+.ad-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ad-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  padding-top: 6px;
+}
+
+.ad-platforms label {
+  white-space: nowrap;
+}
+
 /* Queue List Items */
 .queue-list {
   display: flex;
@@ -1265,6 +1284,14 @@ textarea.control-input {
   .data-table td:last-child button {
     display: inline-flex;
     margin: 0 6px 6px 0;
+  }
+
+  .ad-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ad-platforms {
+    gap: 8px 12px;
   }
 
   .approval-list {

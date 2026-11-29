@@ -685,6 +685,15 @@ async function createServer() {
     }
   });
 
+  app.post("/api/approval/delete-pending", async (req, res) => {
+    try {
+      const { platform, name } = req.body || {};
+      res.json(await approval.deletePending(platform, name));
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
   app.post("/api/approval/reset-all", async (req, res) => {
     try {
       res.json(await approval.resetAll(req.body?.name));
