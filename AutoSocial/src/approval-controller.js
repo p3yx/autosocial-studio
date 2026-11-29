@@ -290,29 +290,13 @@ class ApprovalController {
     const dir = await this.ensureDir();
     const videos = await listQueueVideos(dir);
     const state = await this.loadState();
-    const postedMap = await this.postedPlatforms();
     const items = [];
-    let stateChanged = false;
 
     for (const video of videos) {
       const stat = await fs.stat(video);
       const hash = await hashFile(video);
       const record = state.videos[hash] || { name: path.basename(video) };
       const posted = Array.isArray(record.postedPlatforms) ? [...record.postedPlatforms] : [];
-      for (const platform of postedMap.get(hash) || []) {
-        if (!posted.includes(platform)) {
-          posted.push(platform);
-          stateChanged = true;
-        }
-      }
-      if (posted.length && !record.postedAt) {
-        record.postedAt = new Date().toISOString();
-        stateChanged = true;
-      }
-      if (posted.length) {
-        record.postedPlatforms = posted;
-        state.videos[hash] = record;
-      }
       items.push({
         name: path.basename(video),
         size: stat.size,
@@ -326,9 +310,6 @@ class ApprovalController {
         approvedPlatforms: Array.isArray(record.approvedPlatforms) ? record.approvedPlatforms : [],
         rejectedPlatforms: Array.isArray(record.rejectedPlatforms) ? record.rejectedPlatforms : [],
       });
-    }
-    if (stateChanged) {
-      await this.saveState(state);
     }
     return { dir, videos: items };
   }
@@ -366,11 +347,10 @@ class ApprovalController {
     if (postedPlatforms.includes(platform)) {
       throw new Error(`Already posted to ${platform}.`);
     }
-    if (approvedPlatforms.includes(platform)) {
-      throw new Error(`Already queued for ${platform}.`);
-    }
     record.name = path.basename(source);
-    record.approvedPlatforms = [...approvedPlatforms, platform];
+    record.approvedPlatforms = approvedPlatforms.includes(platform)
+      ? approvedPlatforms
+      : [...approvedPlatforms, platform];
     record.rejectedPlatforms = rejectedPlatforms.filter((p) => p !== platform);
     record.approvedAt = new Date().toISOString();
     state.videos[hash] = record;
