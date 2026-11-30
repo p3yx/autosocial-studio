@@ -88,6 +88,16 @@ class AutoDownloadController {
         this.statePath = path.resolve(config.projectRoot, "autodownload-state.json");
 
         this._loadState();
+        if (this.running) {
+            // Runtime flag is not kept in memory across a dashboard restart,
+            // so re-attach the watcher shortly after boot.
+            this.running = false;
+            setTimeout(() => {
+                this.start({ accountId: this.accountId }).catch((err) =>
+                    this.log(`Auto-start failed: ${err.message}`, "error")
+                );
+            }, 1500);
+        }
     }
 
     _loadState() {
@@ -103,6 +113,9 @@ class AutoDownloadController {
             }
             if (state.accountId) {
                 this.accountId = state.accountId;
+            }
+            if (typeof state.running === "boolean") {
+                this.running = state.running;
             }
         } catch {
             // Ignore missing state file.
@@ -121,6 +134,7 @@ class AutoDownloadController {
                         minViews: this.minViews,
                         platforms: this.platforms,
                         accountId: this.accountId,
+                        running: this.running,
                     },
                     null,
                     2
@@ -194,9 +208,9 @@ class AutoDownloadController {
         }
 
         await ensureAccountDirs(this.accountId);
-        await this._saveState();
 
         this.running = true;
+        await this._saveState();
         ensureDir(this.downloadsDir);
 
         const platformList = this.platforms.map((p) => p.toUpperCase()).join(", ");
@@ -215,6 +229,9 @@ class AutoDownloadController {
         clearInterval(this._timer);
         this._timer = null;
         this.running = false;
+        this._saveState().catch((err) =>
+            this.log(`Failed to save state: ${err.message}`, "error")
+        );
         this.log("Watcher stopped.");
         return { ok: true, alreadyStopped: false };
     }
