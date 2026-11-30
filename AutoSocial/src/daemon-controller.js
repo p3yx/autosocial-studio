@@ -60,7 +60,17 @@ class DaemonController {
     this._watchDebounce = null;
     this._scheduledTimers = new Set();
     this.statePath = options.statePath || path.resolve(config.projectRoot, "scheduler-state.json");
+    this._resumeOnBoot = false;
     this._loadState();
+    if (this._resumeOnBoot) {
+      setTimeout(() => {
+        try {
+          this.start();
+        } catch (err) {
+          this.log(`Auto-start failed: ${err.message}`, "error");
+        }
+      }, 1500);
+    }
   }
 
   _loadState() {
@@ -85,6 +95,7 @@ class DaemonController {
           this._startWatching();
         }
       }
+      this._resumeOnBoot = state.running === true;
     } catch (error) {
       // Ignore missing file or parse error
     }
@@ -99,6 +110,7 @@ class DaemonController {
             cronExpression: this.cronExpression,
             schedulePlan: this.schedulePlan,
             instantPost: this.instantPost,
+            running: Boolean(this.task),
           },
           null,
           2
@@ -258,6 +270,9 @@ class DaemonController {
       this.log(
         `Scheduler started (daily times: ${times.join(", ")}, timezone: ${config.timezone}).`
       );
+      this._saveState().catch((err) =>
+        this.log(`Failed to save scheduler state: ${err.message}`, "error")
+      );
       return { ok: true, alreadyRunning: false };
     }
 
@@ -274,12 +289,18 @@ class DaemonController {
     );
 
     this.log(`Scheduler started (${this.cronExpression}, timezone: ${config.timezone}).`);
+    this._saveState().catch((err) =>
+      this.log(`Failed to save scheduler state: ${err.message}`, "error")
+    );
     return { ok: true, alreadyRunning: false };
   }
 
   stop() {
     this._clearScheduledTimers();
     if (!this.task) {
+      this._saveState().catch((err) =>
+        this.log(`Failed to save scheduler state: ${err.message}`, "error")
+      );
       return {
         ok: true,
         alreadyStopped: true,
@@ -289,6 +310,9 @@ class DaemonController {
     this.task.stop();
     this.task.destroy();
     this.task = null;
+    this._saveState().catch((err) =>
+      this.log(`Failed to save scheduler state: ${err.message}`, "error")
+    );
     this.log("Scheduler stopped.");
     return { ok: true, alreadyStopped: false };
   }
