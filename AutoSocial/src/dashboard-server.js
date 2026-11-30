@@ -42,6 +42,7 @@ const {
   getActiveAccount,
   getAllAccounts,
   ensureAccountDirs,
+  hasSavedPlatformSession,
 } = require("./account-manager");
 
 function openFolder(folderPath) {
@@ -293,6 +294,23 @@ async function createServer() {
       const account = await selectAccount(req.body?.accountId);
       const state = await getState();
       res.json({ ok: true, account, state });
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.get("/api/tiktok/accounts", async (req, res) => {
+    try {
+      const accounts = await getAllAccounts();
+      const active = await getActiveAccount();
+      const items = [];
+      for (const account of accounts) {
+        items.push({
+          ...account,
+          tiktokSaved: await hasSavedPlatformSession("tiktok", account.id),
+        });
+      }
+      res.json({ accounts: items, activeAccountId: active.id });
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
     }

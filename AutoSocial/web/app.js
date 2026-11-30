@@ -157,6 +157,10 @@ const UI = {
     ttRunBtn: document.getElementById("ttRunBtn"),
     ttStartBtn: document.getElementById("ttStartBtn"),
     ttStopBtn: document.getElementById("ttStopBtn"),
+    ttAccountSelect: document.getElementById("ttAccountSelect"),
+    ttAccountSessionLabel: document.getElementById("ttAccountSessionLabel"),
+    ttAccountLoginBtn: document.getElementById("ttAccountLoginBtn"),
+    ttAddAccountBtn: document.getElementById("ttAddAccountBtn"),
     ttCronInput: document.getElementById("ttCronInput"),
     ttUpdateScheduleBtn: document.getElementById("ttUpdateScheduleBtn"),
     ttPlanType: document.getElementById("ttPlanType"),
@@ -331,6 +335,21 @@ const UI = {
     if (this.els.ttUpdateScheduleBtn) {
       this.els.ttUpdateScheduleBtn.addEventListener("click", () =>
         this.handleUpdateSchedule(true)
+      );
+    }
+    if (this.els.ttAccountSelect) {
+      this.els.ttAccountSelect.addEventListener("change", (event) =>
+        this.handleTiktokAccountSelect(event.target.value)
+      );
+    }
+    if (this.els.ttAccountLoginBtn) {
+      this.els.ttAccountLoginBtn.addEventListener("click", () =>
+        this.handlePlatformLogin("tiktok")
+      );
+    }
+    if (this.els.ttAddAccountBtn) {
+      this.els.ttAddAccountBtn.addEventListener("click", () =>
+        this.handleTiktokAddAccount()
       );
     }
     if (this.els.ttPlanType) {
@@ -1454,6 +1473,7 @@ const UI = {
         youtubeLoginStatus,
         facebookLoginStatus,
         facebookPage,
+        tiktokAccounts,
       ] = await Promise.all([
         API.get("/api/status"),
         API.get("/api/instagram/status"),
@@ -1466,6 +1486,7 @@ const UI = {
         API.get("/api/youtube/login/status"),
         API.get("/api/facebook/login/status"),
         API.get("/api/facebook/page").catch(() => null),
+        API.get("/api/tiktok/accounts").catch(() => null),
       ]);
       // Fetch autodownload status in parallel but don't block others
       API.get("/api/autodownload/status").then((ad) => this.renderAutoDownloadStatus(ad)).catch(() => { });
@@ -1473,6 +1494,7 @@ const UI = {
       API.get("/api/overview").then((ov) => this.renderOverview(ov)).catch(() => { });
 
       this.renderStatus(status);
+      this.renderTiktokAccounts(tiktokAccounts);
       this.renderInstagramStatus(instagramStatus);
       this.renderYouTubeStatus(youtubeStatus);
       this.renderFacebookStatus(facebookStatus);
@@ -2179,6 +2201,56 @@ const UI = {
     this.applySchedulePlanFromStatus("youtube", data);
     if (this.els.ytTimezoneLabel) this.els.ytTimezoneLabel.textContent = timezone;
     if (this.els.ytLastRunLabel) this.els.ytLastRunLabel.textContent = lastRunText;
+  },
+
+  async handleTiktokAccountSelect(accountId) {
+    if (!accountId) return;
+    try {
+      await API.post("/api/accounts/select", { accountId });
+      showMessage("Akun TikTok aktif diganti.");
+      await this.refresh();
+    } catch (err) {
+      showMessage(`Gagal mengganti akun: ${err.message}`);
+    }
+  },
+
+  async handleTiktokAddAccount() {
+    const name = window.prompt("Nama akun TikTok baru:");
+    if (!name || !name.trim()) return;
+    try {
+      await API.post("/api/accounts/add", { name: name.trim() });
+      showMessage(`Akun "${name.trim()}" dibuat dan menjadi akun aktif.`);
+      await this.refresh();
+    } catch (err) {
+      showMessage(`Gagal membuat akun: ${err.message}`);
+    }
+  },
+
+  renderTiktokAccounts(data) {
+    if (!data) return;
+    const select = this.els.ttAccountSelect;
+    if (!select) return;
+    const accounts = Array.isArray(data.accounts) ? data.accounts : [];
+    const activeId = data.activeAccountId;
+    select.innerHTML = accounts
+      .map(
+        (account) =>
+          `<option value="${escapeHtml(account.id)}">${escapeHtml(account.name)}${account.tiktokSaved ? "" : " (belum login)"}</option>`
+      )
+      .join("");
+    if (accounts.some((account) => account.id === activeId)) {
+      select.value = activeId;
+    }
+    const active = accounts.find((account) => account.id === activeId);
+    const label = this.els.ttAccountSessionLabel;
+    if (label) {
+      label.textContent = active
+        ? active.tiktokSaved
+          ? "Session: Saved"
+          : "Session: Belum login"
+        : "-";
+      label.classList.toggle("active", Boolean(active && active.tiktokSaved));
+    }
   },
 
   renderFacebookPage(page) {
