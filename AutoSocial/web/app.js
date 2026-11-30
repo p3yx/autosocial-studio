@@ -227,6 +227,7 @@ const UI = {
     fbTimezoneLabel: document.getElementById("fbTimezoneLabel"),
     fbLastRunLabel: document.getElementById("fbLastRunLabel"),
     fbInstantPostToggle: document.getElementById("fbInstantPostToggle"),
+    fbRandomQueueToggle: document.getElementById("fbRandomQueueToggle"),
     fbQueueList: document.getElementById("fbQueueList"),
     fbLogsContainer: document.getElementById("fbLogsContainer"),
 
@@ -520,6 +521,11 @@ const UI = {
     if (this.els.fbInstantPostToggle) {
       this.els.fbInstantPostToggle.addEventListener("change", () =>
         this.handleInstantPostToggle("facebook", this.els.fbInstantPostToggle.checked)
+      );
+    }
+    if (this.els.fbRandomQueueToggle) {
+      this.els.fbRandomQueueToggle.addEventListener("change", () =>
+        this.handleRandomQueueToggle(this.els.fbRandomQueueToggle.checked)
       );
     }
     if (this.els.igUpdateScheduleBtn) {
@@ -1253,6 +1259,7 @@ const UI = {
       this.els.ttRandomQueueToggle,
       this.els.igRandomQueueToggle,
       this.els.ytRandomQueueToggle,
+      this.els.fbRandomQueueToggle,
     ].filter(Boolean);
     try {
       const result = await API.post("/api/settings/save", {
@@ -2123,6 +2130,9 @@ const UI = {
     }
     if (this.els.fbInstantPostToggle && document.activeElement !== this.els.fbInstantPostToggle) {
       this.els.fbInstantPostToggle.checked = Boolean(data.instantPost);
+    }
+    if (this.els.fbRandomQueueToggle && document.activeElement !== this.els.fbRandomQueueToggle) {
+      this.els.fbRandomQueueToggle.checked = Boolean(data.randomQueueOrder);
     }
 
     const logsHtml = (data.logs || [])

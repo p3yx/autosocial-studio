@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AutoSocial Studio</title>
-  <link rel="stylesheet" href="style.css?v=22" />
+  <link rel="stylesheet" href="style.css?v=23" />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet">
@@ -587,6 +587,16 @@
                 <div style="color:var(--text-muted); font-size:12px;">Post immediately when a new file lands in the queue</div>
               </div>
             </div>
+            <div style="display:flex; align-items:center; gap:12px; margin-top:12px;">
+              <label class="toggle-switch">
+                <input type="checkbox" id="fbRandomQueueToggle">
+                <span class="toggle-slider"></span>
+              </label>
+              <div>
+                <div style="font-weight:600; font-size:13px;">Random Queue Order (Global)</div>
+                <div style="color:var(--text-muted); font-size:12px;">Pick a random pending file each run instead of the first alphabetic one. Captions still follow the chosen video.</div>
+              </div>
+            </div>
           </div>
 
           <div class="card full-width">
@@ -933,7 +943,7 @@
       </section>
     </main>
   </div>
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
 </body>
 
 </html>
