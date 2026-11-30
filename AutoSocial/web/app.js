@@ -243,6 +243,7 @@ const UI = {
     fbSchedulerState: document.getElementById("fbSchedulerState"),
     fbPageSelect: document.getElementById("fbPageSelect"),
     fbFetchPagesBtn: document.getElementById("fbFetchPagesBtn"),
+    fbRescanPagesBtn: document.getElementById("fbRescanPagesBtn"),
     fbPageNameInput: document.getElementById("fbPageNameInput"),
     fbPageIdInput: document.getElementById("fbPageIdInput"),
     fbSavePageBtn: document.getElementById("fbSavePageBtn"),
@@ -565,7 +566,10 @@ const UI = {
       });
     }
     if (this.els.fbFetchPagesBtn) {
-      this.els.fbFetchPagesBtn.addEventListener("click", () => this.handleFacebookFetchPages());
+      this.els.fbFetchPagesBtn.addEventListener("click", () => this.handleFacebookFetchPages(false));
+    }
+    if (this.els.fbRescanPagesBtn) {
+      this.els.fbRescanPagesBtn.addEventListener("click", () => this.handleFacebookFetchPages(true));
     }
     if (this.els.fbSavePageBtn) {
       this.els.fbSavePageBtn.addEventListener("click", () => this.handleFacebookPageSave());
@@ -2289,11 +2293,11 @@ const UI = {
     if (document.activeElement !== select) select.value = pageId;
   },
 
-  async handleFacebookFetchPages() {
+  async handleFacebookFetchPages(force = false) {
     const button = this.els.fbFetchPagesBtn;
-    if (button) button.textContent = "Mencari...";
+    if (button) button.textContent = force ? "Memindai..." : "Mengambil...";
     try {
-      const result = await API.get("/api/facebook/pages");
+      const result = await API.get(force ? "/api/facebook/pages?force=1" : "/api/facebook/pages");
       if (result?.ok === false) throw new Error(result.error || "Gagal mengambil daftar Page.");
       const select = this.els.fbPageSelect;
       if (select) {

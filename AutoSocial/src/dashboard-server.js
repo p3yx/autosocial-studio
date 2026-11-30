@@ -30,6 +30,7 @@ const {
   listFacebookPages,
 } = require("./facebook-uploader");
 const { getSelectedPage, setSelectedPage } = require("./facebook-page-store");
+const { getCachedPages, setCachedPages } = require("./facebook-pages-cache");
 const {
   startLoginSession: startYouTubeLoginSession,
   getLoginSessionStatus: getYouTubeLoginSessionStatus,
@@ -455,7 +456,18 @@ async function createServer() {
 
   app.get("/api/facebook/pages", async (req, res) => {
     try {
-      res.json(await listFacebookPages());
+      const active = await getActiveAccount();
+      const force = String(req.query.force || "") === "1";
+      const cached = force ? null : await getCachedPages(active.id);
+      if (cached) {
+        res.json({ ok: true, pages: cached, cached: true });
+        return;
+      }
+      const result = await listFacebookPages();
+      if (result?.ok && Array.isArray(result.pages)) {
+        await setCachedPages(active.id, result.pages);
+      }
+      res.json({ ...result, cached: false });
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
     }
