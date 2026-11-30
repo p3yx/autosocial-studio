@@ -5,7 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 const BASE = process.env.AUTOSOCIAL_URL || "http://127.0.0.1:3000";
-const PLATFORM = z.enum(["tiktok", "instagram", "youtube"]);
+const PLATFORM = z.enum(["tiktok", "instagram", "youtube", "facebook"]);
 
 async function api(method, route, body) {
   const res = await fetch(BASE + route, {

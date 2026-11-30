@@ -1,0 +1,204 @@
+const path = require("path");
+const fs = require("fs/promises");
+const { chromium } = require("playwright");
+const { config } = require("./config");
+const {
+  getActiveAccount,
+  getPlatformProfileDir,
+  hasSavedPlatformSession,
+} = require("./account-manager");
+
+let loginSessionContext = null;
+let loginSessionAccountId = null;
+
+async function openPersistentContext(accountId) {
+  const profileDir = await getPlatformProfileDir("facebook", accountId);
+  await fs.mkdir(profileDir, { recursive: true });
+  return chromium.launchPersistentContext(profileDir, {
+    headless: config.headless,
+    viewport: { width: 1400, height: 1000 },
+    locale: config.browserLocale,
+    timezoneId: config.timezone,
+    args: ["--disable-blink-features=AutomationControlled"],
+  });
+}
+
+async function clickFirstVisibleEnabledLocator(page, locator) {
+  const total = await locator.count();
+  for (let i = 0; i < total; i += 1) {
+    const candidate = locator.nth(i);
+    const visible = await candidate.isVisible().catch(() => false);
+    if (!visible) continue;
+    const disabled = await candidate.isDisabled().catch(() => false);
+    if (disabled) continue;
+    try {
+      await candidate.scrollIntoViewIfNeeded({ timeout: 3000 });
+      await candidate.click({ timeout: 5000 });
+      return true;
+    } catch {
+      try {
+        await candidate.click({ timeout: 5000, force: true });
+        return true;
+      } catch {
+        // continue
+      }
+    }
+  }
+  return false;
+}
+
+async function ensureUploadInput(page) {
+  const input = page.locator('input[type="file"]').first();
+  if ((await input.count()) > 0) return input;
+
+  const reelsEntries = [
+    page.getByRole("link", { name: /reels?/i }),
+    page.getByRole("button", { name: /reels?/i }),
+    page.locator('a[href*="reels"], button').filter({ hasText: /reels?/i }),
+    page.getByRole("button", { name: /create|upload/i }),
+    page.getByText(/create reel|upload video/i, { exact: true }),
+  ];
+  for (const entry of reelsEntries) {
+    if (!(await clickFirstVisibleEnabledLocator(page, entry))) continue;
+    await page.waitForTimeout(1200);
+    if ((await input.count()) > 0) return input;
+  }
+  return input;
+}
+
+async function setCaption(page, caption) {
+  if (!caption) return false;
+  const candidates = [
+    page.locator('textarea[placeholder*="caption" i]').first(),
+    page.locator('div[contenteditable="true"]').first(),
+    page.getByRole("textbox", { name: /caption|description/i }).first(),
+    page.locator("textarea").first(),
+  ];
+  for (const target of candidates) {
+    if ((await target.count()) === 0) continue;
+    try {
+      await target.click({ timeout: 5000 });
+      await target.fill(caption, { timeout: 10000 });
+      return true;
+    } catch {
+      // try next
+    }
+  }
+  return false;
+}
+
+async function publish(page) {
+  const buttons = [
+    page.getByRole("button", { name: /^(publish|terbitkan|bagikan|share|post)$/i }),
+    page.getByRole("button", { name: /publish|terbitkan|bagikan/i }),
+    page.locator("button, [role='button']").filter({ hasText: /publish|terbitkan|bagikan|bagi sekarang/i }),
+  ];
+  for (const button of buttons) {
+    if (await clickFirstVisibleEnabledLocator(page, button)) {
+      await page.waitForTimeout(1500);
+      return true;
+    }
+  }
+  return false;
+}
+
+async function waitForConfirmation(page) {
+  for (let i = 0; i < 60; i += 1) {
+    const text = ((await page.locator("body").innerText().catch(() => "")) || "").toLowerCase();
+    if (/reel .* (published|shared)|your reel|reel anda|terbit|dibagikan|published successfully/.test(text)) {
+      return { ok: true };
+    }
+    if (/error|gagal|couldn't/.test(text) && !/no errors/.test(text)) {
+      return { ok: false, reason: "Facebook reported an error while publishing." };
+    }
+    await page.waitForTimeout(1500);
+  }
+  return { ok: false, reason: "No reliable Facebook publish confirmation within timeout." };
+}
+
+async function uploadVideo({ videoPath, caption, accountId }) {
+  const absoluteVideoPath = path.resolve(videoPath);
+  const context = await openPersistentContext(accountId);
+  const page = context.pages()[0] || (await context.newPage());
+  let closeHoldMs = 0;
+
+  try {
+    await page.goto(config.facebookUploadPageUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+    await page.waitForTimeout(3000);
+    const input = await ensureUploadInput(page);
+    if ((await input.count()) === 0) {
+      throw new Error("Could not find Facebook upload input.");
+    }
+    await input.setInputFiles(absoluteVideoPath);
+    await page.waitForTimeout(Math.max(config.postDelayMs, 5000));
+    await setCaption(page, caption);
+    if (!(await publish(page))) {
+      throw new Error("Could not find Facebook publish button.");
+    }
+    const confirmation = await waitForConfirmation(page);
+    if (!confirmation.ok) {
+      throw new Error(confirmation.reason);
+    }
+    closeHoldMs = Math.max(config.postPublishHoldMs, 15000);
+    return { ok: true };
+  } catch (error) {
+    const screenshotPath = path.resolve(config.projectRoot, "last-facebook-upload-error.png");
+    await page.screenshot({ path: screenshotPath, fullPage: true }).catch(() => {});
+    closeHoldMs = Math.max(config.failureHoldMs, 0);
+    return { ok: false, error: error.message, screenshotPath };
+  } finally {
+    if (closeHoldMs > 0) {
+      await page.waitForTimeout(closeHoldMs).catch(() => {});
+    }
+    await context.close();
+  }
+}
+
+async function startLoginSession() {
+  const activeAccount = await getActiveAccount();
+  if (loginSessionContext && loginSessionAccountId !== activeAccount.id) {
+    const previous = loginSessionContext;
+    loginSessionContext = null;
+    loginSessionAccountId = null;
+    await previous.close().catch(() => {});
+  }
+  if (loginSessionContext) {
+    return { ok: true, alreadyOpen: true };
+  }
+  const context = await openPersistentContext(activeAccount.id);
+  const page = context.pages()[0] || (await context.newPage());
+  loginSessionContext = context;
+  loginSessionAccountId = activeAccount.id;
+  context.on("close", () => {
+    if (loginSessionContext === context) {
+      loginSessionContext = null;
+      loginSessionAccountId = null;
+    }
+  });
+  await page.goto("https://www.facebook.com/", { waitUntil: "domcontentloaded" });
+  return { ok: true, alreadyOpen: false, url: page.url() };
+}
+
+async function getLoginSessionStatus() {
+  const activeAccount = await getActiveAccount();
+  return {
+    open: Boolean(loginSessionContext) && loginSessionAccountId === activeAccount.id,
+    saved: await hasSavedPlatformSession("facebook", activeAccount.id),
+  };
+}
+
+async function closeLoginSession() {
+  if (!loginSessionContext) return { ok: true, alreadyClosed: true };
+  const context = loginSessionContext;
+  loginSessionContext = null;
+  loginSessionAccountId = null;
+  await context.close().catch(() => {});
+  return { ok: true, alreadyClosed: false };
+}
+
+module.exports = {
+  uploadVideo,
+  startLoginSession,
+  getLoginSessionStatus,
+  closeLoginSession,
+};

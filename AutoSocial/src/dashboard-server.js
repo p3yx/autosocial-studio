@@ -24,6 +24,11 @@ const {
   closeLoginSession: closeInstagramLoginSession,
 } = require("./instagram-uploader");
 const {
+  startLoginSession: startFacebookLoginSession,
+  getLoginSessionStatus: getFacebookLoginSessionStatus,
+  closeLoginSession: closeFacebookLoginSession,
+} = require("./facebook-uploader");
+const {
   startLoginSession: startYouTubeLoginSession,
   getLoginSessionStatus: getYouTubeLoginSessionStatus,
   closeLoginSession: closeYouTubeLoginSession,
@@ -402,6 +407,74 @@ async function createServer() {
     try {
       const result = await closeInstagramLoginSession();
       res.json(result);
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  // Facebook endpoints (profile-aware)
+
+  app.get("/api/facebook/status", async (req, res) => {
+    const daemons = await getActiveDaemons();
+    res.json(await daemons.facebook.getStatus());
+  });
+
+  app.post("/api/facebook/start", async (req, res) => {
+    const daemons = await getActiveDaemons();
+    res.json(daemons.facebook.start());
+  });
+
+  app.post("/api/facebook/stop", async (req, res) => {
+    const daemons = await getActiveDaemons();
+    res.json(daemons.facebook.stop());
+  });
+
+  app.post("/api/facebook/run-once", async (req, res) => {
+    const daemons = await getActiveDaemons();
+    res.json(await daemons.facebook.runOnce("dashboard"));
+  });
+
+  app.post("/api/facebook/schedule", async (req, res) => {
+    try {
+      const { expression } = req.body;
+      if (!expression) {
+        return res.status(400).json({ ok: false, error: "Missing expression" });
+      }
+      const daemons = await getActiveDaemons();
+      res.json(await daemons.facebook.setSchedule(expression));
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.post("/api/facebook/instant-post", async (req, res) => {
+    try {
+      const { enabled } = req.body;
+      if (typeof enabled !== "boolean") {
+        return res.status(400).json({ ok: false, error: "Missing 'enabled' (boolean)" });
+      }
+      const daemons = await getActiveDaemons();
+      res.json(await daemons.facebook.setInstantPost(enabled));
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.post("/api/facebook/login", async (req, res) => {
+    try {
+      res.json(await startFacebookLoginSession());
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.get("/api/facebook/login/status", async (req, res) => {
+    res.json(await getFacebookLoginSessionStatus());
+  });
+
+  app.post("/api/facebook/login/close", async (req, res) => {
+    try {
+      res.json(await closeFacebookLoginSession());
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
     }

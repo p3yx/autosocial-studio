@@ -58,9 +58,26 @@ const config = {
     projectRoot,
     process.env.YOUTUBE_PROFILE_DIR || ".profile-youtube"
   ),
+  facebookQueueDir: path.resolve(
+    projectRoot,
+    process.env.FACEBOOK_QUEUE_DIR || "queue/default/facebook/pending"
+  ),
+  facebookPostedDir: path.resolve(
+    projectRoot,
+    process.env.FACEBOOK_POSTED_DIR || "queue/default/facebook/posted"
+  ),
+  facebookFailedDir: path.resolve(
+    projectRoot,
+    process.env.FACEBOOK_FAILED_DIR || "queue/default/facebook/failed"
+  ),
+  facebookProfileDir: path.resolve(
+    projectRoot,
+    process.env.FACEBOOK_PROFILE_DIR || ".profile-facebook"
+  ),
   cronExpression: process.env.CRON_EXPRESSION || "0 */2 * * *",
   instagramCronExpression: process.env.INSTAGRAM_CRON_EXPRESSION || "0 */2 * * *",
   youtubeCronExpression: process.env.YOUTUBE_CRON_EXPRESSION || "0 */2 * * *",
+  facebookCronExpression: process.env.FACEBOOK_CRON_EXPRESSION || "0 */2 * * *",
   timezone: process.env.TZ || "UTC",
   browserLocale: process.env.BROWSER_LOCALE || "en-US",
   // Set to a local Chrome/Chromium executable to avoid downloading Playwright's bundled browser.
@@ -87,6 +104,8 @@ const config = {
     process.env.INSTAGRAM_UPLOAD_URL || "https://www.instagram.com/create/reel/",
   youtubeUploadPageUrl:
     process.env.YOUTUBE_UPLOAD_URL || "https://studio.youtube.com",
+  facebookUploadPageUrl:
+    process.env.FACEBOOK_UPLOAD_URL || "https://www.facebook.com/creatorstudio/",
   dashboardHost: process.env.DASHBOARD_HOST || "127.0.0.1",
   dashboardPort: Number(process.env.DASHBOARD_PORT || 3000),
   dashboardAllowRemote: getBoolean(process.env.DASHBOARD_ALLOW_REMOTE, false),
@@ -119,6 +138,7 @@ config.platformQueues = {
   tiktok: config.queueDir,
   instagram: config.instagramQueueDir,
   youtube: config.youtubeQueueDir,
+  facebook: config.facebookQueueDir,
 };
 
 module.exports = {
