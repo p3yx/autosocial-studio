@@ -73,7 +73,6 @@ const config = {
     process.env.OPENCODE_API_URL || "https://opencode.animexid.web.id"
   ).trim(),
   reviewSessionId: String(process.env.REVIEW_SESSION_ID || "").trim(),
-  captionModel: String(process.env.CAPTION_MODEL || "hy4-flash-free").trim(),
   headless: getBoolean(process.env.HEADLESS, false),
   postDelayMs: Number(process.env.POST_DELAY_MS || 15000),
   postPublishHoldMs: Number(process.env.POST_PUBLISH_HOLD_MS || 120000),

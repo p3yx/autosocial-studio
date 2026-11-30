@@ -162,11 +162,6 @@ server.registerTool("approval_approve", {
 }, async ({ name, platform, caption }) =>
   text(await api("POST", "/api/approval/approve", { name, platform, caption })));
 
-server.registerTool("approval_generate", {
-  description: "Baca frame video dengan OpenCode lalu isi judul, caption, dan hashtag otomatis",
-  inputSchema: { name: z.string().min(1) },
-}, async ({ name }) => text(await api("POST", "/api/approval/generate", { name })));
-
 server.registerTool("approval_send_review", {
   description: "Kirim alasan revisi ke session OpenCode khusus review",
   inputSchema: {
@@ -187,11 +182,6 @@ server.registerTool("approval_reset_all", {
   description: "Reset semua status platform untuk satu video, atau semua video jika nama tidak diisi",
   inputSchema: { name: z.string().min(1).optional() },
 }, async ({ name }) => text(await api("POST", "/api/approval/reset-all", { name })));
-
-server.registerTool("approval_regenerate_caption", {
-  description: "Buat ulang judul, caption, dan hashtag dari frame video",
-  inputSchema: { name: z.string().min(1) },
-}, async ({ name }) => text(await api("POST", "/api/approval/generate", { name })));
 
 // --- jembatan konten: caption hasil agen ditulis ke queue ---
 server.registerTool("write_caption", {

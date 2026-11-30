@@ -668,14 +668,6 @@ async function createServer() {
     }
   });
 
-  app.post("/api/approval/generate", async (req, res) => {
-    try {
-      res.json(await approval.generate(req.body?.name));
-    } catch (error) {
-      res.status(400).json({ ok: false, error: error.message });
-    }
-  });
-
   app.post("/api/approval/send-review", async (req, res) => {
     try {
       const { name, platform, reason } = req.body || {};

@@ -1,12 +1,8 @@
 const fs = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
-const { execFile } = require("child_process");
-const { promisify } = require("util");
 const { config } = require("./config");
-const { sendReviewNote, generateWithFrame } = require("./opencode-client");
-
-const execFileAsync = promisify(execFile);
+const { sendReviewNote } = require("./opencode-client");
 const {
   getActiveAccount,
   getAllAccounts,
@@ -73,6 +69,55 @@ async function moveFile(source, targetDir, prefix = "") {
     throw error;
   }
   return target;
+}
+
+async function readFolderCaption(videoPath) {
+  const direct = await readCaption(videoPath);
+  if (direct) return direct;
+
+  const dir = path.dirname(videoPath);
+  let entries = [];
+  try {
+    entries = await fs.readdir(dir);
+  } catch {
+    return "";
+  }
+  for (const name of entries) {
+    if (!/\.(txt|description)$/i.test(name)) continue;
+    try {
+      const text = (await fs.readFile(path.join(dir, name), "utf8")).trim();
+      if (text) return text;
+    } catch {
+      // skip unreadable caption files
+    }
+  }
+  return "";
+}
+
+async function listVideosRecursive(dir) {
+  const found = [];
+  async function walk(current) {
+    let entries;
+    try {
+      entries = await fs.readdir(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === ".frames" || entry.name === "rejected") continue;
+        await walk(full);
+        continue;
+      }
+      if (entry.isFile() && VIDEO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+        found.push(full);
+      }
+    }
+  }
+  await walk(dir);
+  found.sort((a, b) => a.localeCompare(b));
+  return found;
 }
 
 class ApprovalController {
@@ -144,59 +189,6 @@ class ApprovalController {
       }
     }
     return found;
-  }
-
-  async makeFrame(name) {
-    const source = await this.videoPath(name);
-    const framesDir = path.join(await this.ensureDir(), ".frames");
-    await fs.mkdir(framesDir, { recursive: true });
-    const framePath = path.join(framesDir, `${path.parse(name).name}.jpg`);
-    await execFileAsync(
-      "ffmpeg",
-      ["-y", "-ss", "1", "-i", source, "-frames:v", "1", "-vf", "scale=720:-1", framePath],
-      { windowsHide: true, timeout: 120000 }
-    );
-    return framePath;
-  }
-
-  async generate(name) {
-    const framePath = await this.makeFrame(name);
-    const prompt = [
-      "Kamu adalah agent editor video. Lihat frame video ini dan buat metadata untuk video pendek.",
-      'Balas HANYA JSON valid: {"title":"...","caption":"...","hashtags":["#tag1","#tag2"]}.',
-      "Judul maksimal 60 karakter. Caption maksimal 150 karakter, menarik, bahasa Indonesia.",
-      "Hashtag 4-6 yang relevan dengan isi frame. Jangan tambahkan teks lain.",
-    ].join(" ");
-    const raw = await generateWithFrame(prompt, framePath);
-
-    let parsed = {};
-    try {
-      const cleaned = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
-      const match = cleaned.match(/\{[\s\S]*\}/);
-      parsed = match ? JSON.parse(match[0]) : {};
-    } catch {
-      parsed = {};
-    }
-
-    const title = String(parsed.title || "").slice(0, 80);
-    const hashtags = Array.isArray(parsed.hashtags)
-      ? parsed.hashtags.filter((tag) => String(tag).startsWith("#")).slice(0, 8)
-      : [];
-    const caption = `${String(parsed.caption || "").trim()} ${hashtags.join(" ")}`.trim();
-    if (!caption) {
-      throw new Error("OpenCode did not return a usable caption.");
-    }
-    await this.setCaption(name, caption);
-
-    const source = await this.videoPath(name);
-    const hash = await hashFile(source);
-    const state = await this.loadState();
-    const record = state.videos[hash] || { name: path.basename(source) };
-    record.title = title;
-    state.videos[hash] = record;
-    await this.saveState(state);
-
-    return { title, caption, hashtags };
   }
 
   async sendReview(name, platform, reason) {
@@ -321,7 +313,7 @@ class ApprovalController {
 
   async list() {
     const dir = await this.ensureDir();
-    const videos = await listQueueVideos(dir);
+    const videos = await listVideosRecursive(dir);
     const state = await this.loadState();
     const items = [];
     const seenHashes = new Set();
@@ -339,7 +331,7 @@ class ApprovalController {
         name: path.basename(video),
         size: stat.size,
         modifiedAt: stat.mtime.toISOString(),
-        caption: await readCaption(video),
+        caption: await readFolderCaption(video),
         title: record.title || "",
         hash,
         posted: posted.length > 0,
@@ -354,13 +346,10 @@ class ApprovalController {
 
   async videoPath(name) {
     const dir = await this.ensureDir();
-    const target = path.resolve(dir, safeName(name));
-    if (!target.startsWith(dir + path.sep)) {
-      throw new Error("Invalid path.");
-    }
-    try {
-      await fs.access(target);
-    } catch {
+    const wanted = safeName(name);
+    const videos = await listVideosRecursive(dir);
+    const target = videos.find((video) => path.basename(video) === wanted);
+    if (!target) {
       throw new Error("Video not found.");
     }
     return target;

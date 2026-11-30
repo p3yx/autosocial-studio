@@ -185,6 +185,7 @@ const UI = {
     adChannel: document.getElementById("adChannel"),
     adInterval: document.getElementById("adInterval"),
     adMaxVideos: document.getElementById('adMaxVideos'),
+    adMinViews: document.getElementById('adMinViews'),
     adSaveSettingsBtn: document.getElementById("adSaveSettingsBtn"),
     adWatcherState: document.getElementById("adWatcherState"),
     adTotalDownloaded: document.getElementById("adTotalDownloaded"),
@@ -560,6 +561,7 @@ const UI = {
       this.els.adChannel,
       this.els.adInterval,
       this.els.adMaxVideos,
+      this.els.adMinViews,
     ]) {
       if (!el) continue;
       const markDirty = () => {
@@ -1446,14 +1448,9 @@ const UI = {
           <video controls preload="metadata" playsinline
             src="/api/approval/video?name=${encoded}"></video>
           ${item.title ? `<div class="approval-title">${escapeHtml(item.title)}</div>` : ""}
-          <div class="approval-caption-label">
-            Caption
-            <button class="control-btn-small" data-approval-action="generate" data-name="${name}">
-              <i class="ph ph-sparkle"></i> Generate with AI
-            </button>
-          </div>
+          <div class="approval-caption-label">Caption dari folder</div>
           <textarea class="control-input approval-caption" data-name="${name}"
-            placeholder="Caption akan diisi otomatis...">${escapeHtml(item.caption || "")}</textarea>
+            placeholder="Caption dari file caption.txt">${escapeHtml(item.caption || "")}</textarea>
           <div class="approval-caption-label">Alasan revisi untuk OpenCode</div>
           <textarea class="control-input approval-reason" data-name="${name}"
             placeholder="Contoh: judul kurang menarik, warna terlalu gelap..."></textarea>
@@ -1471,9 +1468,6 @@ const UI = {
                  <button class="control-btn-small danger" data-approval-action="mark-rejected" data-name="${name}">
                    <i class="ph ph-x"></i> Reject (${escapeHtml(target)})
                  </button>`}
-            <button class="control-btn-small" data-approval-action="regenerate" data-name="${name}">
-              <i class="ph ph-arrows-clockwise"></i> Regenerate caption
-            </button>
             <button class="control-btn-small" data-approval-action="reset-all" data-name="${name}">
               <i class="ph ph-arrow-counter-clockwise"></i> Reset status (all)
             </button>
@@ -1498,16 +1492,6 @@ const UI = {
     const platform = this.approvalTarget();
 
     try {
-      if (action === "generate" || action === "regenerate") {
-        const button = Array.from(
-          this.els.approvalList?.querySelectorAll('button[data-approval-action="generate"], button[data-approval-action="regenerate"]') || []
-        ).find((el) => el.dataset.name === name);
-        if (button) button.textContent = "Generating...";
-        const result = await API.post("/api/approval/generate", { name });
-        if (captionBox && result.caption) captionBox.value = result.caption;
-        await this.loadApproval();
-        return;
-      }
       if (action === "send-review") {
         await API.post("/api/approval/send-review", { name, platform, reason });
         alert("Alasan revisi dikirim ke OpenCode.");
@@ -2167,6 +2151,7 @@ const UI = {
         channel: this.els.adChannel?.value || '',
         interval: parseInt(this.els.adInterval?.value, 10) || 10,
         maxVideos: parseInt(this.els.adMaxVideos?.value, 10) || 5,
+        minViews: parseInt(this.els.adMinViews?.value, 10) || 0,
       });
       if (this.els.adSaveSettingsBtn) {
         this.els.adSaveSettingsBtn.innerHTML = '<i class="ph ph-check"></i> Saved!';
@@ -2207,6 +2192,7 @@ const UI = {
       this.els.adChannel.value = data.channel || '';
       this.els.adInterval.value = data.interval || 10;
       this.els.adMaxVideos.value = data.maxVideos || 5;
+      if (this.els.adMinViews) this.els.adMinViews.value = data.minViews || 0;
     }
 
     const logsHtml = (data.logs || [])
