@@ -301,7 +301,9 @@ async function listFacebookPages() {
   const context = await openPersistentContext(activeAccount.id);
   try {
     const page = context.pages()[0] || (await context.newPage());
-    await page.goto("https://www.facebook.com/", {
+    // The home feed only shows shortcuts and suggested pages. This URL lists
+    // the pages actually managed by the logged-in account.
+    await page.goto("https://www.facebook.com/pages/?category=your_pages", {
       waitUntil: "domcontentloaded",
       timeout: 30000,
     });
