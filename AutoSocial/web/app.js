@@ -559,7 +559,7 @@ const UI = {
     if (this.els.fbPageSelect) {
       this.els.fbPageSelect.addEventListener("change", () => {
         const option = this.els.fbPageSelect.selectedOptions[0];
-        if (!option || !option.value) return;
+        if (!option) return;
         if (this.els.fbPageIdInput) this.els.fbPageIdInput.value = option.value;
         if (this.els.fbPageNameInput) {
           this.els.fbPageNameInput.value = option.dataset.name || option.textContent.trim();
@@ -2245,7 +2245,7 @@ const UI = {
   },
 
   renderFacebookPage(page) {
-    if (!page || !page.pageId) return;
+    if (!page) return;
     if (this.els.fbPageIdInput && document.activeElement !== this.els.fbPageIdInput) {
       this.els.fbPageIdInput.value = page.pageId;
     }
@@ -2272,7 +2272,7 @@ const UI = {
       if (result?.ok === false) throw new Error(result.error || "Gagal mengambil daftar Page.");
       const select = this.els.fbPageSelect;
       if (select) {
-        select.innerHTML = '<option value="">Pilih Page dari akun...</option>';
+        select.innerHTML = '<option value="">Akun pribadi (tanpa Page)</option>';
         for (const item of result.pages || []) {
           const option = document.createElement("option");
           option.value = item.id;
@@ -2292,16 +2292,16 @@ const UI = {
   },
 
   async handleFacebookPageSave() {
-    const pageId = this.els.fbPageIdInput?.value?.trim();
-    const pageName = this.els.fbPageNameInput?.value?.trim();
-    if (!pageId) {
-      showMessage("Page ID wajib diisi.");
-      return;
-    }
+    const pageId = this.els.fbPageIdInput?.value?.trim() || "";
+    const pageName = this.els.fbPageNameInput?.value?.trim() || "";
     try {
       const result = await API.post("/api/facebook/page", { pageId, pageName });
       if (result?.ok === false) throw new Error(result.error || "Gagal menyimpan Page.");
-      showMessage(`Page target disimpan: ${result.page?.pageName || result.page?.pageId}`);
+      showMessage(
+        pageId
+          ? `Page target disimpan: ${result.page?.pageName || result.page?.pageId}`
+          : "Target disimpan: akun pribadi (tanpa Page)."
+      );
       await this.refresh();
     } catch (err) {
       showMessage(`Gagal menyimpan Page: ${err.message}`);

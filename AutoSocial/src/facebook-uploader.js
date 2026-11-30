@@ -323,7 +323,10 @@ async function listFacebookPages() {
       }
       return results;
     });
-    return { ok: true, pages: found };
+    return {
+      ok: true,
+      pages: [{ id: "", name: "Akun pribadi (tanpa Page)" }, ...found],
+    };
   } finally {
     await context.close().catch(() => { });
   }
