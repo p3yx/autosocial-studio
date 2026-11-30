@@ -1510,7 +1510,9 @@ const UI = {
       // Fetch autodownload status in parallel but don't block others
       API.get("/api/autodownload/status").then((ad) => this.renderAutoDownloadStatus(ad)).catch(() => { });
       API.get("/api/profile-download/status").then((pd) => this.renderProfileDownloadStatus(pd)).catch(() => { });
-      API.get("/api/overview").then((ov) => this.renderOverview(ov)).catch(() => { });
+      API.get("/api/overview")
+        .then((ov) => this.renderOverview(ov, accounts?.activeAccountId))
+        .catch(() => { });
 
       this.renderStatus(status);
       this.renderTiktokAccounts(tiktokAccounts);
@@ -1761,7 +1763,7 @@ const UI = {
     }
   },
 
-  renderOverview(overviewData) {
+  renderOverview(overviewData, activeAccountId) {
     if (!overviewData || typeof overviewData !== "object") return;
     const container = this.els.overviewProfilesContainer;
     if (!container) return;
@@ -1840,7 +1842,13 @@ const UI = {
     const allLogs = [];
     const profileSections = [];
 
+    const activeProfileId =
+      activeAccountId ||
+      this.accountState?.activeBrandId ||
+      Object.keys(overviewData)[0];
+
     for (const [profileId, statuses] of Object.entries(overviewData)) {
+      if (profileId !== activeProfileId) continue;
       const profileName = getProfileName(profileId);
       const cards = [];
 
