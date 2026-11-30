@@ -639,17 +639,7 @@ async function addDefaultSound(page, source) {
 }
 
 async function disableShortContentCheck(page) {
-  const labelPattern =
-    uiLabels.pattern("tiktokShortContentCheck");
-  const section = page
-    .locator("section, div, li, form")
-    .filter({ hasText: labelPattern })
-    .first();
-
-  if ((await section.count()) === 0) {
-    console.log("Short content check toggle not found; continuing.");
-    return;
-  }
+  const labelPattern = uiLabels.pattern("tiktokShortContentCheck");
 
   async function readSwitchState(candidate) {
     return candidate.evaluate((el) => {
@@ -686,40 +676,56 @@ async function disableShortContentCheck(page) {
     });
   }
 
-  const switchCandidates = [
-    section.locator('[role="switch"]'),
-    section.locator('button[aria-checked], button[class*="switch" i], button[class*="toggle" i]'),
-    section.locator('input[type="checkbox"]'),
-  ];
-
-  for (const pool of switchCandidates) {
-    const count = await pool.count();
-    for (let i = 0; i < count; i += 1) {
-      const candidate = pool.nth(i);
-      const visible = await candidate.isVisible().catch(() => false);
-      if (!visible) {
-        continue;
-      }
-
-      await candidate.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => { });
-      const before = await readSwitchState(candidate).catch(() => null);
-      if (before === false) {
-        console.log("Short content check already disabled.");
-        return;
-      }
-
-      await candidate.click({ timeout: 3000, force: true }).catch(() => { });
-      await page.waitForTimeout(800);
-      const after = await readSwitchState(candidate).catch(() => null);
-
-      if (after === false || (before === true && after !== true)) {
-        console.log("Short content check disabled.");
-        return;
-      }
-    }
+  const labelLocator = page.getByText(labelPattern).first();
+  if ((await labelLocator.count()) === 0) {
+    console.log("Content check lite toggle not found; continuing.");
+    return;
   }
 
-  console.log("Short content check toggle found but could not be switched off.");
+  // Start from the label and walk only to the nearest row that contains a
+  // switch. The old code took the first switch in the whole Checks panel,
+  // which turned off "Music copyright check" instead.
+  const row = labelLocator.locator(
+    'xpath=ancestor::div[.//*[@role="switch" or @role="checkbox" or @type="checkbox"]][1]'
+  );
+  const target = row
+    .locator('[role="switch"], [role="checkbox"], input[type="checkbox"], button[aria-checked]')
+    .first();
+
+  if ((await target.count()) === 0 || !(await target.isVisible().catch(() => false))) {
+    console.log("Content check lite switch not found; continuing.");
+    return;
+  }
+
+  await target.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => { });
+  const before = await readSwitchState(target).catch(() => null);
+  if (before === false) {
+    console.log("Content check lite already disabled.");
+    return;
+  }
+
+  await target.click({ timeout: 3000, force: true }).catch(() => { });
+  await page.waitForTimeout(800);
+
+  const confirmOff = page
+    .getByRole("button", { name: /^(turn off|disable|matikan|nonaktifkan)$/i })
+    .first();
+  if ((await confirmOff.count()) > 0) {
+    await confirmOff.click({ timeout: 3000 }).catch(() => { });
+    await page.waitForTimeout(600);
+  }
+
+  let after = await readSwitchState(target).catch(() => null);
+  if (after !== false) {
+    await page.waitForTimeout(1200);
+    after = await readSwitchState(target).catch(() => null);
+  }
+
+  if (after === false || (before === true && after !== true)) {
+    console.log("Content check lite disabled.");
+    return;
+  }
+  console.log("Content check lite toggle found but could not be switched off.");
 }
 
 async function clickFirstVisibleButton(page, nameRegex, timeout = 3000) {
@@ -1071,7 +1077,7 @@ async function waitForPublishConfirmation(page, responseTracker) {
   let primaryRetryCount = 0;
 
   try {
-    for (let attempt = 0; attempt < 30; attempt += 1) {
+    for (let attempt = 0; attempt < 45; attempt += 1) {
       await dismissInterferingOverlays(page);
 
       const bodyText = await page
