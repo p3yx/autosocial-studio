@@ -101,6 +101,15 @@ async function setCaption(page, caption) {
     if ((await target.count()) === 0) continue;
     try {
       await target.click({ timeout: 5000 });
+      await page.keyboard.press("Control+A");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.insertText(caption);
+      await page.waitForTimeout(300);
+      const current = ((await target.innerText().catch(() => "")) || "").trim();
+      if (current === caption.trim()) {
+        return true;
+      }
+      await target.fill("");
       await target.fill(caption, { timeout: 10000 });
       return true;
     } catch {
