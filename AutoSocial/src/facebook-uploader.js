@@ -123,25 +123,44 @@ async function advanceToPublish(page) {
   }
 }
 
+async function dismissUnexpectedDialogs(page) {
+  const dialog = page.locator('[role="dialog"]').filter({
+    hasText: /bagikan ke grup|share to groups/i,
+  }).first();
+  if ((await dialog.count()) === 0) return;
+  const done = dialog.getByRole("button", { name: /^(selesai|done|close|tutup)$/i }).first();
+  if ((await done.count()) > 0) {
+    await done.click({ timeout: 5000 }).catch(() => { });
+  } else {
+    const close = dialog.locator('[aria-label*="close" i], [aria-label*="tutup" i]').first();
+    if ((await close.count()) > 0) await close.click({ timeout: 5000 }).catch(() => { });
+  }
+  await page.waitForTimeout(1000);
+}
+
 async function publish(page) {
+  const exact = /^\s*(bagikan|publish|terbitkan|posting|share|post)\s*$/i;
   const buttons = [
-    page.getByRole("button", { name: /^(publish|terbitkan|bagikan|share|post)$/i }),
-    page.getByRole("button", { name: /publish|terbitkan|bagikan/i }),
-    page.locator("button, [role='button']").filter({ hasText: /publish|terbitkan|bagikan|bagi sekarang/i }),
+    page.getByRole("button", { name: exact }),
+    page.locator("button, [role='button']").filter({ hasText: exact }),
   ];
-  for (const button of buttons) {
-    if (await clickFirstVisibleEnabledLocator(page, button)) {
-      await page.waitForTimeout(1200);
-      const confirm = page
-        .locator('[role="dialog"] button, [role="alertdialog"] button')
-        .filter({ hasText: /^(bagikan|publish|terbitkan|share|post)$/i })
-        .first();
-      if ((await confirm.count()) > 0) {
-        await confirm.click({ timeout: 5000 }).catch(() => { });
-        await page.waitForTimeout(1500);
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await dismissUnexpectedDialogs(page);
+    for (const button of buttons) {
+      if (await clickFirstVisibleEnabledLocator(page, button)) {
+        await page.waitForTimeout(1200);
+        const confirm = page
+          .locator('[role="dialog"] button, [role="alertdialog"] button')
+          .filter({ hasText: exact })
+          .first();
+        if ((await confirm.count()) > 0) {
+          await confirm.click({ timeout: 5000 }).catch(() => { });
+          await page.waitForTimeout(1500);
+        }
+        return true;
       }
-      return true;
     }
+    await page.waitForTimeout(1500);
   }
   return false;
 }
