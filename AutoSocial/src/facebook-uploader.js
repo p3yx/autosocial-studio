@@ -110,6 +110,19 @@ async function setCaption(page, caption) {
   return false;
 }
 
+async function advanceToPublish(page) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const publishVisible = await page.getByRole("button", {
+      name: /^(publish|terbitkan|bagikan|share|bagi sekarang)$/i,
+    }).count();
+    if (publishVisible > 0) return;
+    const next = page.getByRole("button", { name: /^(berikutnya|next)$/i }).first();
+    if ((await next.count()) === 0) return;
+    await next.click({ timeout: 5000 }).catch(() => { });
+    await page.waitForTimeout(1500);
+  }
+}
+
 async function publish(page) {
   const buttons = [
     page.getByRole("button", { name: /^(publish|terbitkan|bagikan|share|post)$/i }),
@@ -156,6 +169,7 @@ async function uploadVideo({ videoPath, caption, accountId }) {
     await input.setInputFiles(absoluteVideoPath);
     await page.waitForTimeout(Math.max(config.postDelayMs, 5000));
     await setCaption(page, caption);
+    await advanceToPublish(page);
     if (!(await publish(page))) {
       throw new Error("Could not find Facebook publish button.");
     }
