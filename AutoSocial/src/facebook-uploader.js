@@ -48,6 +48,28 @@ async function clickFirstVisibleEnabledLocator(page, locator) {
   return false;
 }
 
+async function selectTargetPage(page) {
+  const name = config.facebookPageName;
+  if (!name) return false;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`^\\s*${escaped}\\s*$`, "i");
+  const targets = [
+    page.getByRole("option", { name: pattern }),
+    page.getByRole("button", { name: pattern }),
+    page.getByRole("link", { name: pattern }),
+    page.locator('[role="menuitem"], [role="option"], button, a').filter({ hasText: pattern }),
+  ];
+  for (const target of targets) {
+    if (await clickFirstVisibleEnabledLocator(page, target)) {
+      await page.waitForTimeout(1200);
+      console.log(`Facebook page selected: ${name}`);
+      return true;
+    }
+  }
+  console.log(`Facebook page "${name}" not found in page switcher.`);
+  return false;
+}
+
 async function ensureUploadInput(page) {
   const input = page.locator('input[type="file"]').first();
   if ((await input.count()) > 0) return input;
@@ -126,6 +148,7 @@ async function uploadVideo({ videoPath, caption, accountId }) {
   try {
     await page.goto(config.facebookUploadPageUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
     await page.waitForTimeout(3000);
+    await selectTargetPage(page);
     const input = await ensureUploadInput(page);
     if ((await input.count()) === 0) {
       throw new Error("Could not find Facebook upload input.");
