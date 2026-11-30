@@ -105,7 +105,7 @@ const config = {
   youtubeUploadPageUrl:
     process.env.YOUTUBE_UPLOAD_URL || "https://studio.youtube.com",
   facebookUploadPageUrl:
-    process.env.FACEBOOK_UPLOAD_URL || "https://www.facebook.com/creatorstudio/",
+    process.env.FACEBOOK_UPLOAD_URL || "https://www.facebook.com/reels/create/",
   facebookPageName: String(process.env.FACEBOOK_PAGE_NAME || "Netmart").trim(),
   dashboardHost: process.env.DASHBOARD_HOST || "127.0.0.1",
   dashboardPort: Number(process.env.DASHBOARD_PORT || 3000),
