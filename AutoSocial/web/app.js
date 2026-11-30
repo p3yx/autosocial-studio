@@ -258,6 +258,7 @@ const UI = {
     adInterval: document.getElementById("adInterval"),
     adMaxVideos: document.getElementById('adMaxVideos'),
     adMinViews: document.getElementById('adMinViews'),
+    adMaxViews: document.getElementById('adMaxViews'),
     adSaveSettingsBtn: document.getElementById("adSaveSettingsBtn"),
     adWatcherState: document.getElementById("adWatcherState"),
     adTotalDownloaded: document.getElementById("adTotalDownloaded"),
@@ -693,6 +694,7 @@ const UI = {
       this.els.adInterval,
       this.els.adMaxVideos,
       this.els.adMinViews,
+      this.els.adMaxViews,
     ]) {
       if (!el) continue;
       const markDirty = () => {
@@ -2392,6 +2394,7 @@ const UI = {
         interval: parseInt(this.els.adInterval?.value, 10) || 10,
         maxVideos: parseInt(this.els.adMaxVideos?.value, 10) || 5,
         minViews: parseInt(this.els.adMinViews?.value, 10) || 0,
+        maxViews: parseInt(this.els.adMaxViews?.value, 10) || 0,
       });
       if (this.els.adSaveSettingsBtn) {
         this.els.adSaveSettingsBtn.innerHTML = '<i class="ph ph-check"></i> Saved!';
@@ -2432,7 +2435,12 @@ const UI = {
       this.els.adChannel.value = data.channel || '';
       this.els.adInterval.value = data.interval || 10;
       this.els.adMaxVideos.value = data.maxVideos || 5;
-      if (this.els.adMinViews) this.els.adMinViews.value = data.minViews || 0;
+      if (this.els.adMinViews && document.activeElement !== this.els.adMinViews) {
+        this.els.adMinViews.value = data.minViews || 0;
+      }
+      if (this.els.adMaxViews && document.activeElement !== this.els.adMaxViews) {
+        this.els.adMaxViews.value = data.maxViews || 0;
+      }
     }
 
     const logsHtml = (data.logs || [])

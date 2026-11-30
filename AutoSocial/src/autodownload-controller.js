@@ -71,6 +71,7 @@ class AutoDownloadController {
         this.interval = config.autoDownload.interval || 10;
         this.maxVideos = config.autoDownload.maxVideos || 5;
         this.minViews = config.autoDownload.minViews || 0;
+        this.maxViews = config.autoDownload.maxViews || 0;
         this.platforms = config.autoDownload.platforms || ["tiktok"];
         this.accountId = "default";
         this.running = false;
@@ -108,6 +109,7 @@ class AutoDownloadController {
             if (state.interval) this.interval = state.interval;
             if (state.maxVideos) this.maxVideos = state.maxVideos;
             if (state.minViews !== undefined) this.minViews = state.minViews;
+            if (state.maxViews !== undefined) this.maxViews = Number(state.maxViews) || 0;
             if (Array.isArray(state.platforms) && state.platforms.length) {
                 this.platforms = state.platforms;
             }
@@ -132,6 +134,7 @@ class AutoDownloadController {
                         interval: this.interval,
                         maxVideos: this.maxVideos,
                         minViews: this.minViews,
+                        maxViews: this.maxViews,
                         platforms: this.platforms,
                         accountId: this.accountId,
                         running: this.running,
@@ -157,7 +160,7 @@ class AutoDownloadController {
         }
     }
 
-    async configure({ channel, interval, maxVideos, minViews, platforms, accountId }) {
+    async configure({ channel, interval, maxVideos, minViews, maxViews, platforms, accountId }) {
         if (channel !== undefined) this.channel = String(channel).trim();
         if (interval !== undefined) {
             const n = parseInt(interval, 10);
@@ -174,6 +177,14 @@ class AutoDownloadController {
             if (isNaN(n) || n < 0) throw new Error("Min views must be 0 or greater.");
             this.minViews = n;
         }
+        if (maxViews !== undefined) {
+            const n = parseInt(maxViews, 10);
+            if (isNaN(n) || n < 0) throw new Error("Max views must be 0 or greater.");
+            if (n > 0 && n < this.minViews) {
+                throw new Error("Max views must be greater than or equal to min views.");
+            }
+            this.maxViews = n;
+        }
         if (platforms !== undefined && Array.isArray(platforms)) {
             this.platforms = platforms;
         }
@@ -183,7 +194,7 @@ class AutoDownloadController {
 
         await this._saveState();
         this.log(
-            `Configuration updated - channel: ${this.channel}, interval: ${this.interval}m, max: ${this.maxVideos}, minViews: ${this.minViews}, account: ${this.accountId}`
+            `Configuration updated - channel: ${this.channel}, interval: ${this.interval}m, max: ${this.maxVideos}, views: ${this.minViews}-${this.maxViews || "unlimited"}, account: ${this.accountId}`
         );
 
         if (this.running) {
@@ -302,8 +313,15 @@ class AutoDownloadController {
                 )
             ];
 
+            const viewFilters = [];
             if (this.minViews > 0) {
-                dlArgs.push("--match-filter", `view_count >= ${this.minViews}`);
+                viewFilters.push(`view_count >= ${this.minViews}`);
+            }
+            if (this.maxViews > 0) {
+                viewFilters.push(`view_count <= ${this.maxViews}`);
+            }
+            if (viewFilters.length) {
+                dlArgs.push("--match-filter", viewFilters.join(" & "));
             }
 
             dlArgs.push(this._channelUrl());
@@ -384,6 +402,20 @@ class AutoDownloadController {
         }
     }
 
+    _countDownloadedVideos() {
+        const VIDEO_EXTS = new Set([".mp4", ".mov", ".webm", ".avi", ".mkv"]);
+        try {
+            return fsSync
+                .readdirSync(this.downloadsDir, { recursive: true, withFileTypes: true })
+                .filter(
+                    (entry) =>
+                        entry.isFile() && VIDEO_EXTS.has(path.extname(entry.name).toLowerCase())
+                ).length;
+        } catch {
+            return this.totalDownloaded;
+        }
+    }
+
     getStatus() {
         return {
             running: this.running,
@@ -392,10 +424,11 @@ class AutoDownloadController {
             interval: this.interval,
             maxVideos: this.maxVideos,
             minViews: this.minViews,
+            maxViews: this.maxViews,
             platforms: this.platforms,
             accountId: this.accountId,
             lastCheckAt: this.lastCheckAt,
-            totalDownloaded: this.totalDownloaded,
+            totalDownloaded: this._countDownloadedVideos(),
             logs: this.logs,
         };
     }
