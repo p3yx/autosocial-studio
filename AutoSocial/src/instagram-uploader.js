@@ -270,9 +270,11 @@ async function selectOriginalAspect(page) {
   for (const target of targets) {
     if (await clickFirstVisibleEnabledLocator(page, target)) {
       await page.waitForTimeout(500);
+      console.log("Instagram crop aspect selected: Original");
       return true;
     }
   }
+  console.log("Instagram crop aspect: Original option not found, using platform default.");
   return false;
 }
 
