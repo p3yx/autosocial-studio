@@ -1315,10 +1315,12 @@ const UI = {
     };
     try {
       const result = await API.post(endpointMap[platform]);
-      if (result.alreadyOpen) {
+      if (result.message) {
+        showMessage(result.message);
+      } else if (result.alreadyOpen) {
         showMessage(`${labelMap[platform]} login browser is already open.`);
       } else {
-        showMessage(`${labelMap[platform]} Chromium opened. Please log in there once.`);
+        showMessage(`${labelMap[platform]} Chrome opened. Please log in there once.`);
       }
       await this.refresh();
     } catch (err) {

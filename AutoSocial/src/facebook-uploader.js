@@ -189,7 +189,16 @@ async function startLoginSession() {
   if (loginSessionContext) {
     return { ok: true, alreadyOpen: true };
   }
-  const context = await openPersistentContext(activeAccount.id);
+  let context;
+  try {
+    context = await openPersistentContext(activeAccount.id);
+  } catch (error) {
+    return {
+      ok: true,
+      alreadyOpen: true,
+      message: "Chrome Facebook sudah terbuka. Silakan login di jendela itu, lalu tutup jendelanya. Jangan klik Login Session lagi.",
+    };
+  }
   const page = context.pages()[0] || (await context.newPage());
   loginSessionContext = context;
   loginSessionAccountId = activeAccount.id;
