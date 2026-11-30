@@ -131,7 +131,15 @@ async function publish(page) {
   ];
   for (const button of buttons) {
     if (await clickFirstVisibleEnabledLocator(page, button)) {
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(1200);
+      const confirm = page
+        .locator('[role="dialog"] button, [role="alertdialog"] button')
+        .filter({ hasText: /^(bagikan|publish|terbitkan|share|post)$/i })
+        .first();
+      if ((await confirm.count()) > 0) {
+        await confirm.click({ timeout: 5000 }).catch(() => { });
+        await page.waitForTimeout(1500);
+      }
       return true;
     }
   }
@@ -141,7 +149,17 @@ async function publish(page) {
 async function waitForConfirmation(page) {
   for (let i = 0; i < 60; i += 1) {
     const text = ((await page.locator("body").innerText().catch(() => "")) || "").toLowerCase();
-    if (/reel .* (published|shared)|your reel|reel anda|terbit|dibagikan|published successfully/.test(text)) {
+    if (/aman untuk dipublikasikan|safe to publish/.test(text)) {
+      // This is a pre-publish hint in the composer, not a success message.
+      await page.waitForTimeout(1500);
+      continue;
+    }
+    if (
+      /reel.*(telah|sudah|berhasil) (diterbitkan|dibagikan)|your reel has been (published|shared)|reel published successfully|reel anda telah diterbitkan/.test(text)
+    ) {
+      return { ok: true };
+    }
+    if (/\/reels\/create\/|\/reels\/composer\//.test(page.url()) === false && /diterbitkan|published|bagikan reel/.test(text)) {
       return { ok: true };
     }
     if (/error|gagal|couldn't/.test(text) && !/no errors/.test(text)) {
@@ -177,6 +195,8 @@ async function uploadVideo({ videoPath, caption, accountId }) {
     if (!confirmation.ok) {
       throw new Error(confirmation.reason);
     }
+    const successScreenshotPath = path.resolve(config.projectRoot, "last-facebook-upload-success.png");
+    await page.screenshot({ path: successScreenshotPath, fullPage: true }).catch(() => { });
     closeHoldMs = Math.max(config.postPublishHoldMs, 15000);
     return { ok: true };
   } catch (error) {
