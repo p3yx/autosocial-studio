@@ -956,13 +956,9 @@ function isLikelyPublishApiResponse(response) {
 
   const urlPatterns = [
     "/publish",
-    "/post",
-    "/aweme",
-    "/upload",
-    "/creator",
-    "/studio",
-    "/web/project",
-    "/web/post",
+    "/post/create",
+    "/web/post/create",
+    "/creator/post/publish",
   ];
 
   return urlPatterns.some((pattern) => url.includes(pattern));
@@ -972,7 +968,7 @@ function createPublishResponseTracker(page) {
   let publishApiSuccess = false;
   let publishApiFailure = null;
 
-  const responseHandler = (response) => {
+  const responseHandler = async (response) => {
     if (!isLikelyPublishApiResponse(response)) {
       return;
     }
@@ -980,15 +976,23 @@ function createPublishResponseTracker(page) {
     const status = response.status();
     const url = response.url();
 
-    if (status >= 200 && status < 300) {
-      publishApiSuccess = true;
-      console.log(`Publish API success: ${status} ${url}`);
-      return;
-    }
-
     if (status >= 400) {
       publishApiFailure = `Publish API returned ${status}: ${url}`;
       console.log(publishApiFailure);
+      return;
+    }
+
+    if (status >= 200 && status < 300) {
+      let body = "";
+      try {
+        body = await response.text();
+      } catch {
+        return;
+      }
+      if (/"status_code"\s*:\s*0|"success"\s*:\s*true|"code"\s*:\s*0/i.test(body)) {
+        publishApiSuccess = true;
+        console.log(`Publish API success: ${status} ${url}`);
+      }
     }
   };
 
