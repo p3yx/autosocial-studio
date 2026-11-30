@@ -192,11 +192,23 @@ async function hasSavedPlatformSession(platform, accountId) {
     path.resolve(profileDir, "Network", "Cookies"),
   ];
 
+  // A fresh profile already contains tracking cookies (e.g. msToken), so a
+  // non-empty Cookies file is not proof of a logged-in session.
+  const authMarkers = {
+    tiktok: ["sessionid", "sid_tt"],
+    instagram: ["sessionid", "ds_user_id"],
+    youtube: ["SAPISID", "HSID"],
+  }[platform] || [];
+
   for (const filePath of cookieCandidates) {
     try {
       const stat = await fs.stat(filePath);
       if (stat.isFile() && stat.size > 0) {
-        return true;
+        if (authMarkers.length === 0) return true;
+        const data = await fs.readFile(filePath);
+        if (authMarkers.some((marker) => data.includes(Buffer.from(marker)))) {
+          return true;
+        }
       }
     } catch {
       // continue

@@ -19,6 +19,9 @@ AutoSocial/video-siap-post/
 dashboard.log
 dashboard.err.log
 
+# Runtime login-window request
+login-request.json
+
 # OS / editor clutter
 Thumbs.db
 .DS_Store

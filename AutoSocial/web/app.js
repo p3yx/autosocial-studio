@@ -1390,12 +1390,6 @@ const UI = {
   },
 
   async handlePlatformLogin(platform) {
-    const endpointMap = {
-      tiktok: "/api/tiktok/login",
-      instagram: "/api/instagram/login",
-      youtube: "/api/youtube/login",
-      facebook: "/api/facebook/login",
-    };
     const labelMap = {
       tiktok: "TikTok",
       instagram: "Instagram",
@@ -1403,14 +1397,11 @@ const UI = {
       facebook: "Facebook",
     };
     try {
-      const result = await API.post(endpointMap[platform]);
-      if (result.message) {
-        showMessage(result.message);
-      } else if (result.alreadyOpen) {
-        showMessage(`${labelMap[platform]} login browser is already open.`);
-      } else {
-        showMessage(`${labelMap[platform]} Chrome opened. Please log in there once.`);
-      }
+      const result = await API.post("/api/login-window", { platform });
+      if (result?.ok === false) throw new Error(result.error || "Gagal membuka jendela login.");
+      showMessage(
+        `Jendela Chrome ${labelMap[platform]} dibuka. Silakan login, lalu tutup jendelanya.`
+      );
       await this.refresh();
     } catch (err) {
       showMessage(`${labelMap[platform]} login failed: ${err.message}`);

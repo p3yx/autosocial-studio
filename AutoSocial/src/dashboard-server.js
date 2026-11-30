@@ -43,6 +43,7 @@ const {
   getAllAccounts,
   ensureAccountDirs,
   hasSavedPlatformSession,
+  getPlatformProfileDir,
 } = require("./account-manager");
 
 function openFolder(folderPath) {
@@ -703,6 +704,46 @@ async function createServer() {
       }
       await openFolder(targetPath);
       res.json({ ok: true, path: targetPath });
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.post("/api/login-window", async (req, res) => {
+    try {
+      const platform = String(req.body?.platform || "").toLowerCase();
+      const closers = {
+        tiktok: closeTikTokLoginSession,
+        instagram: closeInstagramLoginSession,
+        youtube: closeYouTubeLoginSession,
+        facebook: closeFacebookLoginSession,
+      };
+      const urls = {
+        tiktok: "https://www.tiktok.com/upload",
+        instagram: "https://www.instagram.com/",
+        youtube: "https://studio.youtube.com/",
+        facebook: "https://www.facebook.com/",
+      };
+      if (!closers[platform]) {
+        return res.status(400).json({ ok: false, error: "Unsupported platform." });
+      }
+      const active = await getActiveAccount();
+      await closers[platform]();
+      const profileDir = await getPlatformProfileDir(platform, active.id);
+      const requestPath = path.resolve(config.projectRoot, "..", "login-request.json");
+      await fs.writeFile(
+        requestPath,
+        JSON.stringify({ profileDir, url: urls[platform] }, null, 2),
+        "utf8"
+      );
+      await new Promise((resolve) => {
+        const child = spawn("schtasks", ["/run", "/tn", "AutoSocialOpenLogin"], {
+          stdio: "ignore",
+        });
+        child.on("exit", resolve);
+        child.on("error", resolve);
+      });
+      res.json({ ok: true, platform, accountId: active.id, profileDir });
     } catch (error) {
       res.status(400).json({ ok: false, error: error.message });
     }
