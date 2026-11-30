@@ -2,6 +2,7 @@ const path = require("path");
 const fs = require("fs/promises");
 const { chromium } = require("playwright");
 const { config } = require("./config");
+const { getSelectedPage, composerUrl } = require("./facebook-page-store");
 const {
   getActiveAccount,
   getPlatformProfileDir,
@@ -207,7 +208,10 @@ async function uploadVideo({ videoPath, caption, accountId }) {
   let closeHoldMs = 0;
 
   try {
-    await page.goto(config.facebookUploadPageUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
+    const selectedPage = await getSelectedPage();
+    const uploadUrl =
+      process.env.FACEBOOK_UPLOAD_URL || composerUrl(selectedPage.pageId);
+    await page.goto(uploadUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
     await page.waitForTimeout(3000);
     const input = await ensureUploadInput(page);
     if ((await input.count()) === 0) {
@@ -292,9 +296,41 @@ async function closeLoginSession() {
   return { ok: true, alreadyClosed: false };
 }
 
+async function listFacebookPages() {
+  const activeAccount = await getActiveAccount();
+  const context = await openPersistentContext(activeAccount.id);
+  try {
+    const page = context.pages()[0] || (await context.newPage());
+    await page.goto("https://www.facebook.com/", {
+      waitUntil: "domcontentloaded",
+      timeout: 30000,
+    });
+    await page.waitForTimeout(3500);
+    const found = await page.evaluate(() => {
+      const results = [];
+      const seen = new Set();
+      for (const link of Array.from(document.querySelectorAll("a[href]"))) {
+        const href = link.getAttribute("href") || "";
+        const match = href.match(/(?:profile\.php\?id=|^\/)([0-9]{5,})(?:[/?#]|$)/);
+        if (!match) continue;
+        const name = (link.innerText || "").trim().split("\n")[0];
+        if (!name || name.length > 60) continue;
+        if (seen.has(match[1])) continue;
+        seen.add(match[1]);
+        results.push({ id: match[1], name });
+      }
+      return results;
+    });
+    return { ok: true, pages: found };
+  } finally {
+    await context.close().catch(() => { });
+  }
+}
+
 module.exports = {
   uploadVideo,
   startLoginSession,
   getLoginSessionStatus,
   closeLoginSession,
+  listFacebookPages,
 };

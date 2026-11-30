@@ -27,7 +27,9 @@ const {
   startLoginSession: startFacebookLoginSession,
   getLoginSessionStatus: getFacebookLoginSessionStatus,
   closeLoginSession: closeFacebookLoginSession,
+  listFacebookPages,
 } = require("./facebook-uploader");
+const { getSelectedPage, setSelectedPage } = require("./facebook-page-store");
 const {
   startLoginSession: startYouTubeLoginSession,
   getLoginSessionStatus: getYouTubeLoginSessionStatus,
@@ -413,6 +415,32 @@ async function createServer() {
   });
 
   // Facebook endpoints (profile-aware)
+
+  app.get("/api/facebook/page", async (req, res) => {
+    try {
+      res.json({ ok: true, page: await getSelectedPage() });
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.post("/api/facebook/page", async (req, res) => {
+    try {
+      const { pageId, pageName } = req.body || {};
+      const page = await setSelectedPage(pageId, pageName);
+      res.json({ ok: true, page });
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.get("/api/facebook/pages", async (req, res) => {
+    try {
+      res.json(await listFacebookPages());
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
 
   app.get("/api/facebook/status", async (req, res) => {
     const daemons = await getActiveDaemons();

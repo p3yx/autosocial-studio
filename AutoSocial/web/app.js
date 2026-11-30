@@ -223,6 +223,11 @@ const UI = {
     fbPostedCount: document.getElementById("fbPostedCount"),
     fbFailedCount: document.getElementById("fbFailedCount"),
     fbSchedulerState: document.getElementById("fbSchedulerState"),
+    fbPageSelect: document.getElementById("fbPageSelect"),
+    fbFetchPagesBtn: document.getElementById("fbFetchPagesBtn"),
+    fbPageNameInput: document.getElementById("fbPageNameInput"),
+    fbPageIdInput: document.getElementById("fbPageIdInput"),
+    fbSavePageBtn: document.getElementById("fbSavePageBtn"),
     fbPlanType: document.getElementById("fbPlanType"),
     fbPlanTime: document.getElementById("fbPlanTime"),
     fbPlanTimes: document.getElementById("fbPlanTimes"),
@@ -523,6 +528,22 @@ const UI = {
           this.refresh();
         } catch (error) {
           showMessage(`Facebook schedule failed: ${error.message}`);
+        }
+      });
+    }
+    if (this.els.fbFetchPagesBtn) {
+      this.els.fbFetchPagesBtn.addEventListener("click", () => this.handleFacebookFetchPages());
+    }
+    if (this.els.fbSavePageBtn) {
+      this.els.fbSavePageBtn.addEventListener("click", () => this.handleFacebookPageSave());
+    }
+    if (this.els.fbPageSelect) {
+      this.els.fbPageSelect.addEventListener("change", () => {
+        const option = this.els.fbPageSelect.selectedOptions[0];
+        if (!option || !option.value) return;
+        if (this.els.fbPageIdInput) this.els.fbPageIdInput.value = option.value;
+        if (this.els.fbPageNameInput) {
+          this.els.fbPageNameInput.value = option.dataset.name || option.textContent.trim();
         }
       });
     }
@@ -1432,6 +1453,7 @@ const UI = {
         instagramLoginStatus,
         youtubeLoginStatus,
         facebookLoginStatus,
+        facebookPage,
       ] = await Promise.all([
         API.get("/api/status"),
         API.get("/api/instagram/status"),
@@ -1443,6 +1465,7 @@ const UI = {
         API.get("/api/instagram/login/status"),
         API.get("/api/youtube/login/status"),
         API.get("/api/facebook/login/status"),
+        API.get("/api/facebook/page").catch(() => null),
       ]);
       // Fetch autodownload status in parallel but don't block others
       API.get("/api/autodownload/status").then((ad) => this.renderAutoDownloadStatus(ad)).catch(() => { });
@@ -1453,6 +1476,7 @@ const UI = {
       this.renderInstagramStatus(instagramStatus);
       this.renderYouTubeStatus(youtubeStatus);
       this.renderFacebookStatus(facebookStatus);
+      this.renderFacebookPage(facebookPage?.page);
       this.renderUniquifierStatus(uniquifier);
       this.renderBrandSelector(accounts);
       this.accountState = {
@@ -2155,6 +2179,70 @@ const UI = {
     this.applySchedulePlanFromStatus("youtube", data);
     if (this.els.ytTimezoneLabel) this.els.ytTimezoneLabel.textContent = timezone;
     if (this.els.ytLastRunLabel) this.els.ytLastRunLabel.textContent = lastRunText;
+  },
+
+  renderFacebookPage(page) {
+    if (!page || !page.pageId) return;
+    if (this.els.fbPageIdInput && document.activeElement !== this.els.fbPageIdInput) {
+      this.els.fbPageIdInput.value = page.pageId;
+    }
+    if (this.els.fbPageNameInput && document.activeElement !== this.els.fbPageNameInput) {
+      this.els.fbPageNameInput.value = page.pageName || "";
+    }
+    const select = this.els.fbPageSelect;
+    if (!select) return;
+    if (!select.querySelector(`option[value="${CSS.escape(page.pageId)}"]`)) {
+      const option = document.createElement("option");
+      option.value = page.pageId;
+      option.textContent = page.pageName || page.pageId;
+      option.dataset.name = page.pageName || "";
+      select.appendChild(option);
+    }
+    if (document.activeElement !== select) select.value = page.pageId;
+  },
+
+  async handleFacebookFetchPages() {
+    const button = this.els.fbFetchPagesBtn;
+    if (button) button.textContent = "Mencari...";
+    try {
+      const result = await API.get("/api/facebook/pages");
+      if (result?.ok === false) throw new Error(result.error || "Gagal mengambil daftar Page.");
+      const select = this.els.fbPageSelect;
+      if (select) {
+        select.innerHTML = '<option value="">Pilih Page dari akun...</option>';
+        for (const item of result.pages || []) {
+          const option = document.createElement("option");
+          option.value = item.id;
+          option.textContent = item.name;
+          option.dataset.name = item.name;
+          select.appendChild(option);
+        }
+        if (!result.pages?.length) {
+          showMessage("Tidak ada Page yang terdeteksi. Pastikan akun Facebook sudah login dan tutup jendela Chrome-nya.");
+        }
+      }
+    } catch (err) {
+      showMessage(`Gagal mengambil Page: ${err.message}`);
+    } finally {
+      if (button) button.textContent = "Ambil dari akun";
+    }
+  },
+
+  async handleFacebookPageSave() {
+    const pageId = this.els.fbPageIdInput?.value?.trim();
+    const pageName = this.els.fbPageNameInput?.value?.trim();
+    if (!pageId) {
+      showMessage("Page ID wajib diisi.");
+      return;
+    }
+    try {
+      const result = await API.post("/api/facebook/page", { pageId, pageName });
+      if (result?.ok === false) throw new Error(result.error || "Gagal menyimpan Page.");
+      showMessage(`Page target disimpan: ${result.page?.pageName || result.page?.pageId}`);
+      await this.refresh();
+    } catch (err) {
+      showMessage(`Gagal menyimpan Page: ${err.message}`);
+    }
   },
 
   renderFacebookStatus(data) {
