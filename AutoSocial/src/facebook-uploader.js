@@ -200,7 +200,6 @@ async function uploadVideo({ videoPath, caption, accountId }) {
   try {
     await page.goto(config.facebookUploadPageUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
     await page.waitForTimeout(3000);
-    await selectTargetPage(page);
     const input = await ensureUploadInput(page);
     if ((await input.count()) === 0) {
       throw new Error("Could not find Facebook upload input.");
