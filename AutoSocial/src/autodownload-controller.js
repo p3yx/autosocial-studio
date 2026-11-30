@@ -37,7 +37,8 @@ class AutoDownloadController {
         this._timer = null;
 
         this.baseDir = path.resolve(config.projectRoot, "autodownload");
-        this.ytDlp = path.join(this.baseDir, "yt-dlp.exe");
+        const bundled = path.join(this.baseDir, "yt-dlp.exe");
+        this.ytDlp = fsSync.existsSync(bundled) ? bundled : "yt-dlp";
         this.downloadsDir = path.join(this.baseDir, "downloads");
         this.archivePath = path.join(this.baseDir, "archive.txt");
         this.statePath = path.resolve(config.projectRoot, "autodownload-state.json");
