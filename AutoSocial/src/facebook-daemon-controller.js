@@ -58,6 +58,7 @@ class FacebookDaemonController {
     this.instantPost = false;
     this._queueWatcher = null;
     this._watchDebounce = null;
+    this._draining = false;
     this._scheduledTimers = new Set();
     this.statePath = options.statePath || path.resolve(config.projectRoot, "facebook-scheduler-state.json");
     this._loadState();
@@ -83,6 +84,9 @@ class FacebookDaemonController {
         this.instantPost = state.instantPost;
         if (this.instantPost) {
           this._startWatching();
+          // A watcher only sees new files, so drain anything already queued
+          // before the dashboard was restarted.
+          setTimeout(() => this._drainExistingQueue(), 2000);
         }
       }
     } catch (error) {
@@ -263,12 +267,43 @@ class FacebookDaemonController {
     await this._saveState();
     if (this.instantPost) {
       this._startWatching();
-      this.log("Instant post ENABLED.");
+      this.log("Instant post ENABLED - processing queued videos now.");
+      this._drainExistingQueue();
     } else {
       this._stopWatching();
       this.log("Instant post DISABLED.");
     }
     return { ok: true, instantPost: this.instantPost };
+  }
+
+  _hasQueuedVideo() {
+    const VIDEO_EXTS = new Set([".mp4", ".mov", ".webm", ".avi", ".mkv"]);
+    try {
+      return fsSync.readdirSync(this.queueDir).some((name) =>
+        VIDEO_EXTS.has(path.extname(name).toLowerCase())
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  async _drainExistingQueue() {
+    if (this._draining || !this.instantPost) return;
+    this._draining = true;
+    try {
+      let guard = 0;
+      while (this.instantPost && this._hasQueuedVideo() && guard < 50) {
+        guard += 1;
+        const result = await this.runOnce("instant-post");
+        if (result?.skipped) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          continue;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    } finally {
+      this._draining = false;
+    }
   }
 
   _startWatching() {
