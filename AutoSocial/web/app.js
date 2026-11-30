@@ -1534,9 +1534,9 @@ const UI = {
             <span class="status-badge ${postedPlatforms.length ? "active" : ""}">${escapeHtml(badge)}</span>
           </div>
           <div class="approval-chips">
-            ${["tiktok", "instagram", "youtube"]
+            ${["tiktok", "instagram", "youtube", "facebook"]
               .map((p) => {
-                const short = { tiktok: "TT", instagram: "IG", youtube: "YT" }[p];
+                const short = { tiktok: "TT", instagram: "IG", youtube: "YT", facebook: "FB" }[p];
                 let state = "pending";
                 let cls = "";
                 if (postedPlatforms.includes(p)) {

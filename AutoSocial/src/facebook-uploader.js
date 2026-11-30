@@ -15,6 +15,7 @@ async function openPersistentContext(accountId) {
   const profileDir = await getPlatformProfileDir("facebook", accountId);
   await fs.mkdir(profileDir, { recursive: true });
   return chromium.launchPersistentContext(profileDir, {
+    executablePath: config.browserExecutablePath || undefined,
     headless: config.headless,
     viewport: { width: 1400, height: 1000 },
     locale: config.browserLocale,
