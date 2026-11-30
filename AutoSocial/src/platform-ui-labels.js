@@ -3,6 +3,7 @@ const LABELS = {
   create: ["create", "new post", "buat", "erstellen"],
   instagramPostFormat: ["post", "beitrag"],
   instagramReelFormat: ["reel", "reels"],
+  instagramOriginalAspect: ["asli", "original"],
   instagramUploadTrigger: ["from computer", "select from computer", "vom computer", "ausw\u00e4hlen"],
   next: ["next", "weiter"],
   captionAttribute: ["caption", "beschreib"],

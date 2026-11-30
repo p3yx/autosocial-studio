@@ -251,6 +251,22 @@ async function setVideoFile(page, videoPath) {
   await input.setInputFiles(videoPath);
 }
 
+async function selectOriginalAspect(page) {
+  const pattern = uiLabels.pattern("instagramOriginalAspect");
+  const targets = [
+    page.getByText(pattern, { exact: true }),
+    page.getByRole("button", { name: pattern }),
+    page.locator("button, [role='button']").filter({ hasText: pattern }),
+  ];
+  for (const target of targets) {
+    if (await clickFirstVisibleEnabledLocator(page, target)) {
+      await page.waitForTimeout(500);
+      return true;
+    }
+  }
+  return false;
+}
+
 async function clickNextButtons(page) {
   const nextSelectors = [
     page.getByRole("button", { name: uiLabels.pattern("next") }),
@@ -425,6 +441,7 @@ async function uploadVideo({ videoPath, caption, accountId }) {
     await setVideoFile(page, normalizedPath);
     await page.waitForTimeout(Math.max(config.postDelayMs, 5000));
     await dismissCaptionOverlays(page);
+    await selectOriginalAspect(page);
     await clickNextButtons(page);
     await dismissInstagramDialogs(page);
     await setCaption(page, caption || config.defaultCaption);
