@@ -69,8 +69,17 @@ async function setCaption(page, caption) {
 
     try {
       await target.click({ timeout: 8000 });
-      // fill() menulis seluruh teks sekaligus; type() bisa terputus saat
-      // TikTok me-render ulang halaman sehingga caption setengah terisi.
+      // TikTok prefills this Draft.js editor with the file name. Clearing with
+      // keyboard events and inserting text keeps the editor state in sync.
+      await page.keyboard.press("Control+A");
+      await page.keyboard.press("Backspace");
+      await page.keyboard.insertText(caption);
+      await page.waitForTimeout(300);
+      const current = ((await target.innerText().catch(() => "")) || "").trim();
+      if (current === caption.trim()) {
+        return;
+      }
+      await target.fill("");
       await target.fill(caption, { timeout: 10000 });
       return;
     } catch {
