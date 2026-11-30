@@ -252,11 +252,17 @@ async function setVideoFile(page, videoPath) {
 }
 
 async function selectOriginalAspect(page) {
+  // Aspect options are hidden until the "Select crop" control is clicked.
+  const cropButton = page.locator('[aria-label="Select crop"]').first();
+  if ((await cropButton.count()) > 0) {
+    await cropButton.click({ timeout: 5000 }).catch(() => { });
+    await page.waitForTimeout(800);
+  }
+
   const pattern = uiLabels.pattern("instagramOriginalAspect");
   const targets = [
     page.getByText(pattern, { exact: true }),
-    page.getByRole("button", { name: pattern }),
-    page.locator("button, [role='button']").filter({ hasText: pattern }),
+    page.locator("span, button, [role='button']").filter({ hasText: pattern }),
   ];
   for (const target of targets) {
     if (await clickFirstVisibleEnabledLocator(page, target)) {
