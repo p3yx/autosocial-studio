@@ -64,6 +64,7 @@ const UI = {
     youtube: false,
   },
   approvalData: {},
+  adSettingsDirty: false,
 
   els: {
     brandSelect: document.getElementById("brandSelect"),
@@ -557,6 +558,21 @@ const UI = {
     }
     if (this.els.adSaveSettingsBtn) {
       this.els.adSaveSettingsBtn.addEventListener("click", () => this.handleAutoDownloadSave());
+    }
+    for (const el of [
+      this.els.adChannel,
+      this.els.adInterval,
+      this.els.adMaxVideos,
+      this.els.adPlatTiktok,
+      this.els.adPlatInstagram,
+      this.els.adPlatYoutube,
+    ]) {
+      if (!el) continue;
+      const markDirty = () => {
+        this.adSettingsDirty = true;
+      };
+      el.addEventListener("input", markDirty);
+      el.addEventListener("change", markDirty);
     }
     if (this.els.defaultCaptionSaveBtn) {
       this.els.defaultCaptionSaveBtn.addEventListener("click", () =>
@@ -2170,6 +2186,7 @@ const UI = {
           this.els.adSaveSettingsBtn.innerHTML = '<i class="ph ph-floppy-disk"></i> Save Settings';
         }, 2000);
       }
+      this.adSettingsDirty = false;
       this.refresh();
     } catch (err) {
       alert(`Save failed: ${err.message}`);
@@ -2193,8 +2210,12 @@ const UI = {
         : "Never";
     }
 
-    // Sync form fields only when user isn't focused
-    if (this.els.adChannel && document.activeElement !== this.els.adChannel) {
+    // Do not overwrite fields the user is editing before Save is pressed.
+    if (
+      !this.adSettingsDirty &&
+      this.els.adChannel &&
+      document.activeElement !== this.els.adChannel
+    ) {
       this.els.adChannel.value = data.channel || '';
       this.els.adInterval.value = data.interval || 10;
       this.els.adMaxVideos.value = data.maxVideos || 5;
@@ -2202,22 +2223,21 @@ const UI = {
       if (this.els.adPlatTiktok) this.els.adPlatTiktok.checked = platforms.includes("tiktok");
       if (this.els.adPlatInstagram) this.els.adPlatInstagram.checked = platforms.includes("instagram");
       if (this.els.adPlatYoutube) this.els.adPlatYoutube.checked = platforms.includes("youtube");
+    }
 
-      // Logs
-      const logsHtml = (data.logs || [])
-        .slice()
-        .reverse()
-        .map(
-          (logEntry) => `
+    const logsHtml = (data.logs || [])
+      .slice()
+      .reverse()
+      .map(
+        (logEntry) => `
       <div class="log-entry">
         <span class="log-time">${logEntry.at.split("T")[1].split(".")[0]}</span>
         <span class="log-msg ${logEntry.level === "error" ? "log-error" : ""}">${escapeHtml(logEntry.message)}</span>
       </div>
     `
-        )
-        .join("");
-      this.updateLogContainer(this.els.adLogsContainer, logsHtml);
-    }
+      )
+      .join("");
+    this.updateLogContainer(this.els.adLogsContainer, logsHtml);
   },
 
 
