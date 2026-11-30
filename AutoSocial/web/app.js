@@ -116,6 +116,7 @@ const UI = {
   },
   approvalData: {},
   adSettingsDirty: false,
+  fbPageDirty: false,
 
   els: {
     brandSelect: document.getElementById("brandSelect"),
@@ -560,11 +561,21 @@ const UI = {
       this.els.fbPageSelect.addEventListener("change", () => {
         const option = this.els.fbPageSelect.selectedOptions[0];
         if (!option) return;
+        this.fbPageDirty = true;
         if (this.els.fbPageIdInput) this.els.fbPageIdInput.value = option.value;
         if (this.els.fbPageNameInput) {
           this.els.fbPageNameInput.value = option.dataset.name || option.textContent.trim();
         }
+        // Selecting from the dropdown saves immediately; no extra click needed.
+        this.handleFacebookPageSave();
       });
+    }
+    for (const el of [this.els.fbPageIdInput, this.els.fbPageNameInput]) {
+      if (el) {
+        el.addEventListener("input", () => {
+          this.fbPageDirty = true;
+        });
+      }
     }
     if (this.els.fbPlanType) {
       this.els.fbPlanType.addEventListener("change", () =>
@@ -2245,23 +2256,24 @@ const UI = {
   },
 
   renderFacebookPage(page) {
-    if (!page) return;
+    if (!page || this.fbPageDirty) return;
+    const pageId = page.pageId || "";
     if (this.els.fbPageIdInput && document.activeElement !== this.els.fbPageIdInput) {
-      this.els.fbPageIdInput.value = page.pageId;
+      this.els.fbPageIdInput.value = pageId;
     }
     if (this.els.fbPageNameInput && document.activeElement !== this.els.fbPageNameInput) {
       this.els.fbPageNameInput.value = page.pageName || "";
     }
     const select = this.els.fbPageSelect;
     if (!select) return;
-    if (!select.querySelector(`option[value="${CSS.escape(page.pageId)}"]`)) {
+    if (!select.querySelector(`option[value="${CSS.escape(pageId)}"]`)) {
       const option = document.createElement("option");
-      option.value = page.pageId;
-      option.textContent = page.pageName || page.pageId;
+      option.value = pageId;
+      option.textContent = page.pageName || "Akun pribadi (tanpa Page)";
       option.dataset.name = page.pageName || "";
       select.appendChild(option);
     }
-    if (document.activeElement !== select) select.value = page.pageId;
+    if (document.activeElement !== select) select.value = pageId;
   },
 
   async handleFacebookFetchPages() {
@@ -2274,12 +2286,22 @@ const UI = {
       if (select) {
         select.innerHTML = '<option value="">Akun pribadi (tanpa Page)</option>';
         for (const item of result.pages || []) {
+          if (!item.id) continue;
           const option = document.createElement("option");
           option.value = item.id;
           option.textContent = item.name;
           option.dataset.name = item.name;
           select.appendChild(option);
         }
+        const savedId = this.els.fbPageIdInput?.value?.trim() || "";
+        if (savedId && !select.querySelector(`option[value="${CSS.escape(savedId)}"]`)) {
+          const option = document.createElement("option");
+          option.value = savedId;
+          option.textContent = this.els.fbPageNameInput?.value?.trim() || savedId;
+          option.dataset.name = this.els.fbPageNameInput?.value?.trim() || "";
+          select.appendChild(option);
+        }
+        select.value = savedId;
         if (!result.pages?.length) {
           showMessage("Tidak ada Page yang terdeteksi. Pastikan akun Facebook sudah login dan tutup jendela Chrome-nya.");
         }
@@ -2302,6 +2324,7 @@ const UI = {
           ? `Page target disimpan: ${result.page?.pageName || result.page?.pageId}`
           : "Target disimpan: akun pribadi (tanpa Page)."
       );
+      this.fbPageDirty = false;
       await this.refresh();
     } catch (err) {
       showMessage(`Gagal menyimpan Page: ${err.message}`);
