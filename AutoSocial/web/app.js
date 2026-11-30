@@ -27,6 +27,56 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+function openAppDialog(message, confirmMode) {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement("div");
+    backdrop.className = "app-dialog-backdrop";
+    const box = document.createElement("div");
+    box.className = "app-dialog";
+    const text = document.createElement("div");
+    text.className = "app-dialog-text";
+    text.textContent = String(message ?? "");
+    const actions = document.createElement("div");
+    actions.className = "app-dialog-actions";
+
+    const finish = (value) => {
+      backdrop.remove();
+      resolve(value);
+    };
+
+    if (confirmMode) {
+      const cancel = document.createElement("button");
+      cancel.className = "control-btn-small";
+      cancel.textContent = "Cancel";
+      cancel.addEventListener("click", () => finish(false));
+      actions.appendChild(cancel);
+    }
+
+    const ok = document.createElement("button");
+    ok.className = "control-btn-small primary";
+    ok.textContent = "OK";
+    ok.addEventListener("click", () => finish(true));
+    actions.appendChild(ok);
+
+    box.appendChild(text);
+    box.appendChild(actions);
+    backdrop.appendChild(box);
+    backdrop.addEventListener("click", (event) => {
+      if (event.target === backdrop) finish(confirmMode ? false : true);
+    });
+    document.body.appendChild(backdrop);
+    ok.focus();
+  });
+}
+
+function showMessage(message) {
+  return openAppDialog(message, false);
+}
+
+function showConfirm(message) {
+  return openAppDialog(message, true);
+}
+
 const Router = {
   init() {
     const navItems = document.querySelectorAll(".nav-item");
@@ -293,12 +343,12 @@ const UI = {
             payload: { AUTO_ADD_SOUND: e.target.checked }
           });
           if (result?.ok === false && result?.error) {
-            alert(result.error);
+            showMessage(result.error);
             e.target.checked = !e.target.checked; // Revert visually on error
           }
           this.refresh();
         } catch (err) {
-          alert(`Failed to save auto-add sound setting: ${err.message}`);
+          showMessage(`Failed to save auto-add sound setting: ${err.message}`);
           e.target.checked = !e.target.checked;
         }
       });
@@ -337,7 +387,7 @@ const UI = {
       };
       const platform = platformByList[list?.id];
       if (!platform) return;
-      if (!window.confirm(`Hapus video pending "${button.dataset.name}" dari ${platform}?`)) return;
+      if (!(await showConfirm(`Hapus video pending "${button.dataset.name}" dari ${platform}?`))) return;
       try {
         await API.post("/api/approval/delete-pending", {
           platform,
@@ -345,7 +395,7 @@ const UI = {
         });
         this.refresh();
       } catch (error) {
-        alert(error.message);
+        showMessage(error.message);
       }
     });
 
@@ -357,12 +407,12 @@ const UI = {
     }
     if (this.els.approvalResetAllBtn) {
       this.els.approvalResetAllBtn.addEventListener("click", async () => {
-        if (!window.confirm("Reset semua status platform untuk semua video?")) return;
+        if (!(await showConfirm("Reset semua status platform untuk semua video?"))) return;
         try {
           await API.post("/api/approval/reset-all", {});
           await this.loadApproval();
         } catch (error) {
-          alert(error.message);
+          showMessage(error.message);
         }
       });
     }
@@ -372,7 +422,7 @@ const UI = {
           await API.post("/api/approval/config", { dir: this.els.approvalDir.value });
           await this.loadApproval();
         } catch (error) {
-          alert(`Could not use that folder: ${error.message}`);
+          showMessage(`Could not use that folder: ${error.message}`);
         }
       });
     }
@@ -601,11 +651,11 @@ const UI = {
       try {
         const result = await API.post("/api/accounts/add", { name: name.trim() });
         if (result?.ok === false && result?.error) {
-          alert(result.error);
+          showMessage(result.error);
         }
         await this.refresh();
       } catch (err) {
-        alert(`Could not add brand: ${err.message}`);
+        showMessage(`Could not add brand: ${err.message}`);
       }
       return;
     }
@@ -631,13 +681,13 @@ const UI = {
     try {
       const result = await API.post("/api/accounts/add", { name });
       if (result?.ok === false && result?.error) {
-        alert(result.error);
+        showMessage(result.error);
         return;
       }
       this.hideBrandCreator();
       await this.refresh();
     } catch (err) {
-      alert(`Could not add brand: ${err.message}`);
+      showMessage(`Could not add brand: ${err.message}`);
     }
   },
 
@@ -650,7 +700,7 @@ const UI = {
         await this.refreshSetupHealth();
       }
     } catch (err) {
-      alert(`Could not switch brand: ${err.message}`);
+      showMessage(`Could not switch brand: ${err.message}`);
     }
   },
 
@@ -808,7 +858,7 @@ const UI = {
     try {
       await API.post("/api/setup/open-folder", { key: button.dataset.setupFolder });
     } catch (err) {
-      alert(`Could not open folder: ${err.message}`);
+      showMessage(`Could not open folder: ${err.message}`);
     } finally {
       button.disabled = false;
     }
@@ -818,13 +868,13 @@ const UI = {
     try {
       const result = await API.post(endpoint);
       if (result && result.skipped && result.reason) {
-        alert(result.reason);
+        showMessage(result.reason);
       } else if (result && result.ok === false && result.error) {
-        alert(result.error);
+        showMessage(result.error);
       }
       this.refresh();
     } catch (err) {
-      alert(`Action failed: ${err.message}`);
+      showMessage(`Action failed: ${err.message}`);
     }
   },
 
@@ -1006,7 +1056,7 @@ const UI = {
     if (mode === "dailyTimes") {
       const parsedTimes = this.parseTimesInput(controls.times?.value);
       if (!parsedTimes.length) {
-        alert("Please enter at least one time, e.g. 09:30, 13:15, 20:45");
+        showMessage("Please enter at least one time, e.g. 09:30, 13:15, 20:45");
         return;
       }
       try {
@@ -1017,7 +1067,7 @@ const UI = {
         this.markScheduleDraftDirty(platform, false);
         await this.refresh();
       } catch (err) {
-        alert(`Schedule update failed: ${err.message}`);
+        showMessage(`Schedule update failed: ${err.message}`);
       }
       return;
     }
@@ -1025,7 +1075,7 @@ const UI = {
     if (mode === "custom") {
       const cronExpression = controls.cronInput?.value?.trim();
       if (!cronExpression) {
-        alert("Please enter a cron expression.");
+        showMessage("Please enter a cron expression.");
         return;
       }
       try {
@@ -1033,7 +1083,7 @@ const UI = {
         this.markScheduleDraftDirty(platform, false);
         await this.refresh();
       } catch (err) {
-        alert(`Schedule update failed: ${err.message}`);
+        showMessage(`Schedule update failed: ${err.message}`);
       }
       return;
     }
@@ -1049,7 +1099,7 @@ const UI = {
       this.markScheduleDraftDirty(platform, false);
       await this.refresh();
     } catch (err) {
-      alert(`Schedule update failed: ${err.message}`);
+      showMessage(`Schedule update failed: ${err.message}`);
     }
   },
 
@@ -1094,7 +1144,7 @@ const UI = {
       this.markScheduleDraftDirty(platform, false);
       this.refresh();
     } catch (err) {
-      alert(`Schedule update failed: ${err.message}`);
+      showMessage(`Schedule update failed: ${err.message}`);
     }
   },
 
@@ -1107,7 +1157,7 @@ const UI = {
       });
       await this.refresh();
     } catch (err) {
-      alert(`Uniquifier start failed: ${err.message}`);
+      showMessage(`Uniquifier start failed: ${err.message}`);
     }
   },
 
@@ -1116,7 +1166,7 @@ const UI = {
       await API.post("/api/uniquifier/stop");
       await this.refresh();
     } catch (err) {
-      alert(`Uniquifier stop failed: ${err.message}`);
+      showMessage(`Uniquifier stop failed: ${err.message}`);
     }
   },
 
@@ -1127,7 +1177,7 @@ const UI = {
         folderPath: folderPath || undefined,
       });
     } catch (err) {
-      alert(`Could not open folder: ${err.message}`);
+      showMessage(`Could not open folder: ${err.message}`);
     }
   },
 
@@ -1146,7 +1196,7 @@ const UI = {
       await API.post(endpointMap[platform], { enabled });
       this.refresh();
     } catch (err) {
-      alert(`Could not toggle instant post: ${err.message}`);
+      showMessage(`Could not toggle instant post: ${err.message}`);
       if (toggleMap[platform]) {
         toggleMap[platform].checked = !enabled;
       }
@@ -1168,7 +1218,7 @@ const UI = {
       }
       this.refresh();
     } catch (err) {
-      alert(`Could not update random queue order: ${err.message}`);
+      showMessage(`Could not update random queue order: ${err.message}`);
       toggles.forEach((toggle) => {
         toggle.checked = !enabled;
       });
@@ -1193,7 +1243,7 @@ const UI = {
       }
       this.refresh();
     } catch (err) {
-      alert(`${label} save failed: ${err.message}`);
+      showMessage(`${label} save failed: ${err.message}`);
     }
   },
 
@@ -1219,13 +1269,13 @@ const UI = {
     try {
       const result = await API.post(endpointMap[platform]);
       if (result.alreadyOpen) {
-        alert(`${labelMap[platform]} login browser is already open.`);
+        showMessage(`${labelMap[platform]} login browser is already open.`);
       } else {
-        alert(`${labelMap[platform]} Chromium opened. Please log in there once.`);
+        showMessage(`${labelMap[platform]} Chromium opened. Please log in there once.`);
       }
       await this.refresh();
     } catch (err) {
-      alert(`${labelMap[platform]} login failed: ${err.message}`);
+      showMessage(`${labelMap[platform]} login failed: ${err.message}`);
     }
   },
 
@@ -1243,11 +1293,11 @@ const UI = {
     try {
       const result = await API.post(endpointMap[platform]);
       if (!result.alreadyClosed) {
-        alert(`${labelMap[platform]} login browser closed.`);
+        showMessage(`${labelMap[platform]} login browser closed.`);
       }
       await this.refresh();
     } catch (err) {
-      alert(`Could not close ${labelMap[platform]} login browser: ${err.message}`);
+      showMessage(`Could not close ${labelMap[platform]} login browser: ${err.message}`);
     }
   },
 
@@ -1493,7 +1543,7 @@ const UI = {
     try {
       if (action === "send-review") {
         await API.post("/api/approval/send-review", { name, platform, reason });
-        alert("Alasan revisi dikirim ke OpenCode.");
+        showMessage("Alasan revisi dikirim ke OpenCode.");
         return;
       }
       if (action === "reset-all") {
@@ -1516,7 +1566,7 @@ const UI = {
       await this.loadApproval();
       this.refresh();
     } catch (error) {
-      alert(`Approval action failed: ${error.message}`);
+      showMessage(`Approval action failed: ${error.message}`);
     }
   },
 
@@ -1528,10 +1578,10 @@ const UI = {
       this.refresh();
       await this.loadApproval();
       if (!Number(result?.moved || 0)) {
-        alert("No pending videos found for the selected platform.");
+        showMessage("No pending videos found for the selected platform.");
       }
     } catch (error) {
-      alert(`Could not pull videos: ${error.message}`);
+      showMessage(`Could not pull videos: ${error.message}`);
     }
   },
 
@@ -2137,10 +2187,10 @@ const UI = {
   async handleAutoDownloadAction(endpoint) {
     try {
       const result = await API.post(endpoint);
-      if (result?.ok === false && result?.error) alert(result.error);
+      if (result?.ok === false && result?.error) showMessage(result.error);
       this.refresh();
     } catch (err) {
-      alert(`Auto-download action failed: ${err.message}`);
+      showMessage(`Auto-download action failed: ${err.message}`);
     }
   },
 
@@ -2161,7 +2211,7 @@ const UI = {
       this.adSettingsDirty = false;
       this.refresh();
     } catch (err) {
-      alert(`Save failed: ${err.message}`);
+      showMessage(`Save failed: ${err.message}`);
     }
   },
 
@@ -2217,7 +2267,7 @@ const UI = {
       const minViews = parseInt(this.els.pdMinViews?.value, 10) || 0;
 
       if (!channel) {
-        alert("Please provide a valid TikTok channel URL or username.");
+        showMessage("Please provide a valid TikTok channel URL or username.");
         return;
       }
 
@@ -2228,10 +2278,10 @@ const UI = {
         scanOnly
       });
 
-      if (result?.ok === false && result?.error) alert(result.error);
+      if (result?.ok === false && result?.error) showMessage(result.error);
       this.refresh();
     } catch (err) {
-      alert(`Profile downloader failed to start: ${err.message}`);
+      showMessage(`Profile downloader failed to start: ${err.message}`);
     }
   },
 
@@ -2239,7 +2289,7 @@ const UI = {
     try {
       await API.post("/api/profile-download/open-folder");
     } catch (err) {
-      alert(`Could not open profile downloads folder: ${err.message}`);
+      showMessage(`Could not open profile downloads folder: ${err.message}`);
     }
   },
 
