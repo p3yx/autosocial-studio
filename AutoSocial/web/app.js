@@ -1375,7 +1375,6 @@ const UI = {
   async loadApproval() {
     const container = this.els.approvalList;
     if (!container) return;
-    container.innerHTML = '<div class="approval-empty">Loading...</div>';
     try {
       const [config, data] = await Promise.all([
         API.get("/api/approval/config"),
