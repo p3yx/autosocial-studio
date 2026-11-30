@@ -112,6 +112,7 @@ const UI = {
     tiktok: false,
     instagram: false,
     youtube: false,
+    facebook: false,
   },
   approvalData: {},
   adSettingsDirty: false,
@@ -222,6 +223,11 @@ const UI = {
     fbPostedCount: document.getElementById("fbPostedCount"),
     fbFailedCount: document.getElementById("fbFailedCount"),
     fbSchedulerState: document.getElementById("fbSchedulerState"),
+    fbPlanType: document.getElementById("fbPlanType"),
+    fbPlanTime: document.getElementById("fbPlanTime"),
+    fbPlanTimes: document.getElementById("fbPlanTimes"),
+    fbPlanWeekday: document.getElementById("fbPlanWeekday"),
+    fbPlanApplyBtn: document.getElementById("fbPlanApplyBtn"),
     fbCronInput: document.getElementById("fbCronInput"),
     fbUpdateScheduleBtn: document.getElementById("fbUpdateScheduleBtn"),
     fbTimezoneLabel: document.getElementById("fbTimezoneLabel"),
@@ -512,11 +518,37 @@ const UI = {
         if (!expression) return;
         try {
           await API.post("/api/facebook/schedule", { expression });
+          this.markScheduleDraftDirty("facebook", false);
           this.refresh();
         } catch (error) {
           showMessage(`Facebook schedule failed: ${error.message}`);
         }
       });
+    }
+    if (this.els.fbPlanType) {
+      this.els.fbPlanType.addEventListener("change", () =>
+        this.handleFriendlyScheduleDraftChange("facebook")
+      );
+    }
+    if (this.els.fbPlanTime) {
+      this.els.fbPlanTime.addEventListener("change", () =>
+        this.handleFriendlyScheduleDraftChange("facebook")
+      );
+    }
+    if (this.els.fbPlanWeekday) {
+      this.els.fbPlanWeekday.addEventListener("change", () =>
+        this.handleFriendlyScheduleDraftChange("facebook")
+      );
+    }
+    if (this.els.fbPlanTimes) {
+      this.els.fbPlanTimes.addEventListener("input", () =>
+        this.handleFriendlyScheduleDraftChange("facebook")
+      );
+    }
+    if (this.els.fbPlanApplyBtn) {
+      this.els.fbPlanApplyBtn.addEventListener("click", () =>
+        this.handleFriendlySchedule("facebook")
+      );
     }
     if (this.els.fbInstantPostToggle) {
       this.els.fbInstantPostToggle.addEventListener("change", () =>
@@ -950,6 +982,13 @@ const UI = {
         weekday: this.els.ytPlanWeekday,
         cronInput: this.els.ytCronInput,
       },
+      facebook: {
+        type: this.els.fbPlanType,
+        time: this.els.fbPlanTime,
+        times: this.els.fbPlanTimes,
+        weekday: this.els.fbPlanWeekday,
+        cronInput: this.els.fbCronInput,
+      },
     };
     return map[platform];
   },
@@ -959,6 +998,7 @@ const UI = {
       tiktok: { schedule: "/api/schedule", runOnce: "/api/run-once" },
       instagram: { schedule: "/api/instagram/schedule", runOnce: "/api/instagram/run-once" },
       youtube: { schedule: "/api/youtube/schedule", runOnce: "/api/youtube/run-once" },
+      facebook: { schedule: "/api/facebook/schedule", runOnce: "/api/facebook/run-once" },
     };
     return map[platform];
   },
@@ -2172,9 +2212,14 @@ const UI = {
       : '<div style="text-align:center; padding:20px; color:#666;">Queue is empty</div>';
     if (this.els.fbQueueList) this.els.fbQueueList.innerHTML = queueHtml;
 
-    if (this.els.fbCronInput && document.activeElement !== this.els.fbCronInput) {
+    if (
+      this.els.fbCronInput &&
+      document.activeElement !== this.els.fbCronInput &&
+      !this.isScheduleDraftDirty("facebook")
+    ) {
       this.els.fbCronInput.value = data.cronExpression || "";
     }
+    this.applySchedulePlanFromStatus("facebook", data);
     if (this.els.fbTimezoneLabel) this.els.fbTimezoneLabel.textContent = data.timezone || "UTC";
     if (this.els.fbLastRunLabel) this.els.fbLastRunLabel.textContent = lastRunText;
   },

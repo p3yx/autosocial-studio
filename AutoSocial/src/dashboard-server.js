@@ -447,6 +447,20 @@ async function createServer() {
     }
   });
 
+  app.post("/api/facebook/schedule-plan", async (req, res) => {
+    try {
+      const { type, times } = req.body || {};
+      if (type !== "daily-times") {
+        return res.status(400).json({ ok: false, error: "Unsupported schedule plan type." });
+      }
+      const daemons = await getActiveDaemons();
+      const result = await daemons.facebook.setDailyTimes(times);
+      res.json(result);
+    } catch (error) {
+      res.status(400).json({ ok: false, error: error.message });
+    }
+  });
+
   app.post("/api/facebook/instant-post", async (req, res) => {
     try {
       const { enabled } = req.body;

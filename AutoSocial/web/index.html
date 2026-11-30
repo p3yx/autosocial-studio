@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AutoSocial Studio</title>
-  <link rel="stylesheet" href="style.css?v=24" />
+  <link rel="stylesheet" href="style.css?v=25" />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet">
@@ -569,6 +569,34 @@
 
           <div class="card full-width">
             <div class="card-title">Facebook Scheduler</div>
+            <div class="input-group" style="margin-bottom:10px; flex-wrap:wrap;">
+              <select id="fbPlanType" class="control-input" style="max-width:180px;">
+                <option value="once">Once (run now)</option>
+                <option value="daily" selected>Daily</option>
+                <option value="dailyTimes">Daily at specific times</option>
+                <option value="weekly">Weekly</option>
+                <option value="every2h">Every 2 hours</option>
+                <option value="every3h">Every 3 hours</option>
+                <option value="every4h">Every 4 hours</option>
+                <option value="every6h">Every 6 hours</option>
+                <option value="every8h">Every 8 hours</option>
+                <option value="every12h">Every 12 hours</option>
+                <option value="custom">Custom Cron</option>
+              </select>
+              <input id="fbPlanTime" type="time" class="control-input" value="12:00" style="max-width:140px;">
+              <input id="fbPlanTimes" type="text" class="control-input" placeholder="e.g. 09:30, 13:15, 20:45"
+                style="display:none; min-width:260px;">
+              <select id="fbPlanWeekday" class="control-input" style="max-width:160px; display:none;">
+                <option value="1">Monday</option>
+                <option value="2">Tuesday</option>
+                <option value="3">Wednesday</option>
+                <option value="4">Thursday</option>
+                <option value="5">Friday</option>
+                <option value="6">Saturday</option>
+                <option value="0">Sunday</option>
+              </select>
+              <button id="fbPlanApplyBtn" class="control-btn-small primary">Apply</button>
+            </div>
             <div class="input-group">
               <input type="text" id="fbCronInput" class="control-input" placeholder="*/5 * * * *">
               <button id="fbUpdateScheduleBtn" class="control-btn-small">Save Schedule</button>
@@ -577,25 +605,23 @@
               <span>Timezone: <span id="fbTimezoneLabel" class="mono">UTC</span></span>
               <span>Last run: <span id="fbLastRunLabel" class="mono">Never</span></span>
             </div>
-            <div style="display:flex; align-items:center; gap:12px; margin-top:16px; padding-top:14px; border-top:1px solid var(--border-color);">
-              <label class="toggle-switch">
+            <div style="display:flex; flex-direction:column; gap:16px; margin-top:16px; border-top:1px solid var(--border-color); padding-top:16px;">
+              <label class="switch-container">
                 <input type="checkbox" id="fbInstantPostToggle">
-                <span class="toggle-slider"></span>
+                <span class="slider"></span>
+                <span class="switch-label">
+                  <strong>Instant Post Mode</strong>
+                  <div style="font-size:12px; color:var(--text-muted); font-weight:normal;">Skips queue intervals and posts immediately when a new video appears in the pending folder.</div>
+                </span>
               </label>
-              <div>
-                <div style="font-weight:600; font-size:13px;">Instant Post</div>
-                <div style="color:var(--text-muted); font-size:12px;">Post immediately when a new file lands in the queue</div>
-              </div>
-            </div>
-            <div style="display:flex; align-items:center; gap:12px; margin-top:12px;">
-              <label class="toggle-switch">
+              <label class="switch-container">
                 <input type="checkbox" id="fbRandomQueueToggle">
-                <span class="toggle-slider"></span>
+                <span class="slider"></span>
+                <span class="switch-label">
+                  <strong>Random Queue Order (Global)</strong>
+                  <div style="font-size:12px; color:var(--text-muted); font-weight:normal;">Chooses a random pending video each run instead of the first file alphabetically. Captions still stay attached to the selected video.</div>
+                </span>
               </label>
-              <div>
-                <div style="font-weight:600; font-size:13px;">Random Queue Order (Global)</div>
-                <div style="color:var(--text-muted); font-size:12px;">Pick a random pending file each run instead of the first alphabetic one. Captions still follow the chosen video.</div>
-              </div>
             </div>
           </div>
 
@@ -943,7 +969,7 @@
       </section>
     </main>
   </div>
-  <script src="app.js?v=24"></script>
+  <script src="app.js?v=25"></script>
 </body>
 
 </html>
