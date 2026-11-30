@@ -1,7 +1,21 @@
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+async function fetchWithRetry(endpoint, options = {}) {
+  const delays = [1200, 2500, 4000];
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    const res = await fetch(endpoint, options);
+    if (res.ok) return res;
+    if (!RETRYABLE_STATUSES.has(res.status) || attempt === delays.length) {
+      throw new Error(`API Error: ${res.status}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+  }
+  throw new Error("API Error: retry exhausted");
+}
+
 const API = {
   async get(endpoint) {
-    const res = await fetch(endpoint);
-    if (!res.ok) throw new Error(`API Error: ${res.status}`);
+    const res = await fetchWithRetry(endpoint);
     return res.json();
   },
   async post(endpoint, body) {
@@ -12,8 +26,7 @@ const API = {
     if (body !== undefined) {
       options.body = JSON.stringify(body);
     }
-    const res = await fetch(endpoint, options);
-    if (!res.ok) throw new Error(`API Error: ${res.status}`);
+    const res = await fetchWithRetry(endpoint, options);
     return res.json();
   },
 };
