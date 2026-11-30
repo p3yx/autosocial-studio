@@ -200,13 +200,8 @@ class AutoDownloadController {
         try {
             const newFiles = await this._runYtDlp();
             if (newFiles.length > 0) {
-                this.log(`${newFiles.length} new video(s) downloaded. Distributing to queues...`);
-                for (const filePath of newFiles) {
-                    this.log(`  Processing: ${path.basename(filePath)}`);
-                    await this._distributeToQueues(filePath);
-                }
                 this.totalDownloaded += newFiles.length;
-                this.log("Distribution complete.");
+                this.log(`${newFiles.length} new video(s) downloaded into per-video folders.`);
             }
         } catch (err) {
             this.log(`Poll error: ${err.message}`, "error");
@@ -223,13 +218,19 @@ class AutoDownloadController {
             const dlArgs = [
                 "--no-warnings",
                 "--write-description",
+                "--write-info-json",
                 "-S", "vcodec:h264,res,acodec",
                 "--playlist-items",
                 `1:${this.maxVideos}`,
                 "--download-archive",
                 this.archivePath,
                 "-o",
-                path.join(this.downloadsDir, "%(uploader)s", "%(upload_date)s_%(id)s.%(ext)s")
+                path.join(
+                  this.downloadsDir,
+                  "%(uploader)s",
+                  "%(upload_date)s_%(id)s",
+                  "%(upload_date)s_%(id)s.%(ext)s"
+                )
             ];
 
             if (this.minViews > 0) {

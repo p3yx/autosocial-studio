@@ -185,9 +185,6 @@ const UI = {
     adChannel: document.getElementById("adChannel"),
     adInterval: document.getElementById("adInterval"),
     adMaxVideos: document.getElementById('adMaxVideos'),
-    adPlatTiktok: document.getElementById('adPlatTiktok'),
-    adPlatInstagram: document.getElementById("adPlatInstagram"),
-    adPlatYoutube: document.getElementById("adPlatYoutube"),
     adSaveSettingsBtn: document.getElementById("adSaveSettingsBtn"),
     adWatcherState: document.getElementById("adWatcherState"),
     adTotalDownloaded: document.getElementById("adTotalDownloaded"),
@@ -563,9 +560,6 @@ const UI = {
       this.els.adChannel,
       this.els.adInterval,
       this.els.adMaxVideos,
-      this.els.adPlatTiktok,
-      this.els.adPlatInstagram,
-      this.els.adPlatYoutube,
     ]) {
       if (!el) continue;
       const markDirty = () => {
@@ -2168,17 +2162,11 @@ const UI = {
   },
 
   async handleAutoDownloadSave() {
-    const platforms = [];
-    if (this.els.adPlatTiktok?.checked) platforms.push("tiktok");
-    if (this.els.adPlatInstagram?.checked) platforms.push("instagram");
-    if (this.els.adPlatYoutube?.checked) platforms.push("youtube");
-
     try {
       await API.post("/api/autodownload/configure", {
         channel: this.els.adChannel?.value || '',
         interval: parseInt(this.els.adInterval?.value, 10) || 10,
         maxVideos: parseInt(this.els.adMaxVideos?.value, 10) || 5,
-        platforms
       });
       if (this.els.adSaveSettingsBtn) {
         this.els.adSaveSettingsBtn.innerHTML = '<i class="ph ph-check"></i> Saved!';
@@ -2219,10 +2207,6 @@ const UI = {
       this.els.adChannel.value = data.channel || '';
       this.els.adInterval.value = data.interval || 10;
       this.els.adMaxVideos.value = data.maxVideos || 5;
-      const platforms = data.platforms || [];
-      if (this.els.adPlatTiktok) this.els.adPlatTiktok.checked = platforms.includes("tiktok");
-      if (this.els.adPlatInstagram) this.els.adPlatInstagram.checked = platforms.includes("instagram");
-      if (this.els.adPlatYoutube) this.els.adPlatYoutube.checked = platforms.includes("youtube");
     }
 
     const logsHtml = (data.logs || [])
