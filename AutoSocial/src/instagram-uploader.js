@@ -259,10 +259,13 @@ async function selectOriginalAspect(page) {
     await page.waitForTimeout(800);
   }
 
-  const pattern = uiLabels.pattern("instagramOriginalAspect");
+  const pattern = /^\s*(asli|original)\s*$/i;
   const targets = [
+    page.locator('[role="dialog"]').getByText(pattern, { exact: true }),
     page.getByText(pattern, { exact: true }),
-    page.locator("span, button, [role='button']").filter({ hasText: pattern }),
+    page.locator('[role="dialog"] span, [role="dialog"] button, [role="dialog"] [role="button"]').filter({
+      hasText: pattern,
+    }),
   ];
   for (const target of targets) {
     if (await clickFirstVisibleEnabledLocator(page, target)) {
