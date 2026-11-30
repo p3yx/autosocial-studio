@@ -1515,7 +1515,7 @@ const UI = {
     const showPosted = Boolean(this.els.approvalShowPosted?.checked);
     const target = this.approvalTarget();
     const videos = (this.approvalData?.videos || []).filter(
-      (item) => showPosted || (item.postedPlatforms || []).length < 3
+      (item) => showPosted || (item.postedPlatforms || []).length < 4
     );
     for (const item of videos) {
       const name = escapeHtml(item.name);
