@@ -1,4 +1,5 @@
 const fs = require("fs/promises");
+const fsSync = require("fs");
 const path = require("path");
 const { config } = require("./config");
 
@@ -173,6 +174,17 @@ async function getPlatformProfileDir(platform, accountId) {
 
 async function hasSavedPlatformSession(platform, accountId) {
   const profileDir = await getPlatformProfileDir(platform, accountId);
+
+  if (platform === "facebook") {
+    // A Cookies file exists even before login. Require the auth cookie name.
+    const cookiePath = path.resolve(profileDir, "Default", "Network", "Cookies");
+    try {
+      return fsSync.readFileSync(cookiePath).includes(Buffer.from("c_user"));
+    } catch {
+      return false;
+    }
+  }
+
   const cookieCandidates = [
     path.resolve(profileDir, "Default", "Network", "Cookies"),
     path.resolve(profileDir, "Default", "Cookies"),

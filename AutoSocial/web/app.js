@@ -1668,6 +1668,12 @@ const UI = {
         color: "#FF0000",
         bg: "#FF0000",
       },
+      facebook: {
+        label: "Facebook",
+        icon: "ph-facebook-logo",
+        color: "#1877F2",
+        bg: "linear-gradient(135deg,#1877f2,#42b72a)",
+      },
     };
 
     const escapeHtml = (value) => String(value ?? "")
