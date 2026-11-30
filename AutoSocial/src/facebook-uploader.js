@@ -178,7 +178,9 @@ async function waitForConfirmation(page) {
     ) {
       return { ok: true };
     }
-    if (/\/reels\/create\/|\/reels\/composer\//.test(page.url()) === false && /diterbitkan|published|bagikan reel/.test(text)) {
+    // Facebook closes the composer and returns to the feed after publishing,
+    // often without showing any explicit success text.
+    if (!/\/reels\/(create|composer)/.test(page.url())) {
       return { ok: true };
     }
     if (/error|gagal|couldn't/.test(text) && !/no errors/.test(text)) {
