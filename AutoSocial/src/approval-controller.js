@@ -26,6 +26,21 @@ function safeName(name) {
   return name;
 }
 
+function videoRefPath(ref, dir) {
+  if (typeof ref !== "string" || !ref) {
+    throw new Error("Invalid video reference.");
+  }
+  const normalized = ref.replace(/\\/g, "/");
+  const full = path.resolve(dir, normalized);
+  if (!full.startsWith(dir + path.sep)) {
+    throw new Error("Invalid video reference.");
+  }
+  if (!VIDEO_EXTENSIONS.has(path.extname(full).toLowerCase())) {
+    throw new Error("Unsupported video file.");
+  }
+  return full;
+}
+
 const STATE_FILE = path.resolve(config.projectRoot, "approval-state.json");
 
 function timestamp() {
@@ -327,8 +342,11 @@ class ApprovalController {
       const stat = await fs.stat(video);
       const record = state.videos[hash] || { name: path.basename(video) };
       const posted = Array.isArray(record.postedPlatforms) ? [...record.postedPlatforms] : [];
+      const relative = path.relative(dir, video).split(path.sep).join("/");
       items.push({
-        name: path.basename(video),
+        name: relative,
+        fileName: path.basename(video),
+        folder: path.basename(path.dirname(video)) || "",
         size: stat.size,
         modifiedAt: stat.mtime.toISOString(),
         caption: await readFolderCaption(video),
@@ -344,9 +362,20 @@ class ApprovalController {
     return { dir, videos: items };
   }
 
-  async videoPath(name) {
+  async videoPath(ref) {
     const dir = await this.ensureDir();
-    const wanted = safeName(name);
+    // Folder-scoped reference (e.g. "restyle-gemini/video.mp4") takes priority
+    // so identically named files in different folders stay distinct.
+    if (typeof ref === "string" && /[\\/]/.test(ref)) {
+      const full = videoRefPath(ref, dir);
+      try {
+        await fs.access(full);
+        return full;
+      } catch {
+        throw new Error("Video not found.");
+      }
+    }
+    const wanted = safeName(ref);
     const videos = await listVideosRecursive(dir);
     const target = videos.find((video) => path.basename(video) === wanted);
     if (!target) {

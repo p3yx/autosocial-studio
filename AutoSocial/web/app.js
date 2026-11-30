@@ -1561,6 +1561,9 @@ const UI = {
     );
     for (const item of videos) {
       const name = escapeHtml(item.name);
+      const displayName = escapeHtml(
+        item.folder ? `${item.folder} / ${item.fileName || item.name}` : item.fileName || item.name
+      );
       const encoded = encodeURIComponent(item.name);
       const postedPlatforms = Array.isArray(item.postedPlatforms) ? item.postedPlatforms : [];
       const targetPosted = postedPlatforms.includes(target);
@@ -1579,7 +1582,7 @@ const UI = {
         <article class="card approval-card">
           <div class="approval-card-header">
             <div>
-              <strong>${name}</strong>
+              <strong>${displayName}</strong>
               <div class="approval-meta">${meta}</div>
             </div>
             <span class="status-badge ${postedPlatforms.length ? "active" : ""}">${escapeHtml(badge)}</span>
