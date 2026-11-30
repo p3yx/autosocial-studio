@@ -1626,9 +1626,7 @@ const UI = {
     );
     for (const item of videos) {
       const name = escapeHtml(item.name);
-      const displayName = escapeHtml(
-        item.folder ? `${item.folder} / ${item.fileName || item.name}` : item.fileName || item.name
-      );
+      const displayName = escapeHtml(item.fileName || item.name);
       const encoded = encodeURIComponent(item.name);
       const postedPlatforms = Array.isArray(item.postedPlatforms) ? item.postedPlatforms : [];
       const targetPosted = postedPlatforms.includes(target);
