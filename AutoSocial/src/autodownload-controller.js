@@ -21,6 +21,50 @@ function ensureDir(dir) {
     if (!fsSync.existsSync(dir)) fsSync.mkdirSync(dir, { recursive: true });
 }
 
+function cleanTag(value) {
+    return String(value || "")
+        .replace(/^#+/, "")
+        .replace(/[^\p{L}\p{N}_]+/gu, "")
+        .slice(0, 30);
+}
+
+async function writeReferenceCaption(videoPath) {
+    const dir = path.dirname(videoPath);
+    const parsed = path.parse(videoPath);
+    const infoPath = path.join(dir, `${parsed.name}.info.json`);
+    let info = {};
+    try {
+        info = JSON.parse(await fs.readFile(infoPath, "utf8"));
+    } catch {
+        // Reference metadata missing; fall back to what yt-dlp printed.
+    }
+
+    const description = String(info.description || "").trim().slice(0, 600);
+    const title = String(info.title || "").trim();
+    const tags = Array.isArray(info.tags) ? info.tags : [];
+    const hashtags = [];
+    for (const tag of tags) {
+        const clean = cleanTag(tag);
+        if (clean && !hashtags.includes(clean)) hashtags.push(clean);
+        if (hashtags.length >= 6) break;
+    }
+    if (hashtags.length < 4) {
+        for (const word of title.match(/[\p{L}\p{N}]+/gu) || []) {
+            const clean = cleanTag(word);
+            if (clean.length < 4 || hashtags.includes(clean)) continue;
+            hashtags.push(clean);
+            if (hashtags.length >= 4) break;
+        }
+    }
+
+    const caption = [description || title, hashtags.map((tag) => `#${tag}`).join(" ")]
+        .filter(Boolean)
+        .join("\n\n");
+    const captionPath = path.join(dir, "caption.txt");
+    await fs.writeFile(captionPath, caption, "utf8");
+    return captionPath;
+}
+
 class AutoDownloadController {
     constructor() {
         this.channel = config.autoDownload.channel || "";
@@ -200,6 +244,14 @@ class AutoDownloadController {
         try {
             const newFiles = await this._runYtDlp();
             if (newFiles.length > 0) {
+                for (const filePath of newFiles) {
+                    try {
+                        const captionPath = await writeReferenceCaption(filePath);
+                        this.log(`  Caption written: ${path.basename(captionPath)}`);
+                    } catch (err) {
+                        this.log(`  Could not write reference caption: ${err.message}`, "error");
+                    }
+                }
                 this.totalDownloaded += newFiles.length;
                 this.log(`${newFiles.length} new video(s) downloaded into per-video folders.`);
             }
@@ -332,4 +384,4 @@ class AutoDownloadController {
     }
 }
 
-module.exports = { AutoDownloadController };
+module.exports = { AutoDownloadController, writeReferenceCaption };
