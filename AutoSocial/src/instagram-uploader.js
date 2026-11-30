@@ -276,7 +276,8 @@ async function selectOriginalAspect(page) {
 async function clickNextButtons(page) {
   const nextSelectors = [
     page.getByRole("button", { name: uiLabels.pattern("next") }),
-    page.locator("button").filter({ hasText: uiLabels.pattern("next") }),
+    page.getByText(uiLabels.pattern("next"), { exact: true }),
+    page.locator("button, [role='button'], div").filter({ hasText: uiLabels.pattern("next") }),
   ];
 
   for (let pass = 0; pass < 3; pass += 1) {
