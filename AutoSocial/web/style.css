@@ -986,16 +986,8 @@ select.control-input option {
   gap: 16px;
 }
 
-.ad-platforms {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  align-items: center;
-  padding-top: 6px;
-}
-
-.ad-platforms label {
-  white-space: nowrap;
+.ad-approval-note {
+  grid-column: 1 / -1;
 }
 
 /* Queue List Items */
@@ -1372,10 +1364,6 @@ select.control-input option {
 
   .ad-settings-grid {
     grid-template-columns: 1fr;
-  }
-
-  .ad-platforms {
-    gap: 8px 12px;
   }
 
   .approval-list {

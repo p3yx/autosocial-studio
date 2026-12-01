@@ -1,4 +1,5 @@
 const fs = require("fs/promises");
+const fsSync = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { config } = require("./config");
@@ -15,6 +16,7 @@ const {
   listQueueVideos,
   VIDEO_EXTENSIONS,
 } = require("./queue");
+const DOWNLOAD_ORIGINS = new Set(["auto-download", "profile-download"]);
 
 function safeName(name) {
   if (typeof name !== "string" || !name || name !== path.basename(name)) {
@@ -47,9 +49,14 @@ function timestamp() {
   return new Date().toISOString().replace(/[:.]/g, "-");
 }
 
-async function hashFile(filePath) {
-  const data = await fs.readFile(filePath);
-  return crypto.createHash("sha256").update(data).digest("hex");
+function hashFile(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash("sha256");
+    const stream = fsSync.createReadStream(filePath);
+    stream.on("data", (chunk) => hash.update(chunk));
+    stream.on("error", reject);
+    stream.on("end", () => resolve(hash.digest("hex")));
+  });
 }
 
 async function copyFileSafe(source, targetDir) {
@@ -160,6 +167,96 @@ class ApprovalController {
     return this.dir;
   }
 
+  async saveDownloadedVideo(videoPath, { source, sourceRoot } = {}) {
+    if (!DOWNLOAD_ORIGINS.has(source)) {
+      throw new Error("Unsupported download source.");
+    }
+    if (typeof sourceRoot !== "string" || !sourceRoot.trim()) {
+      throw new Error("Download source folder is required.");
+    }
+
+    const resolvedSource = path.resolve(String(videoPath || ""));
+    const resolvedSourceRoot = path.resolve(sourceRoot);
+    const relativeSource = path.relative(resolvedSourceRoot, resolvedSource);
+    if (
+      !relativeSource ||
+      relativeSource === ".." ||
+      relativeSource.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relativeSource)
+    ) {
+      throw new Error("Downloaded video must be inside its download folder.");
+    }
+    if (!VIDEO_EXTENSIONS.has(path.extname(resolvedSource).toLowerCase())) {
+      throw new Error("Unsupported video file.");
+    }
+    const sourceStat = await fs.stat(resolvedSource);
+    if (!sourceStat.isFile()) {
+      throw new Error("Downloaded video is not a file.");
+    }
+
+    const approvalDir = path.resolve(await this.ensureDir());
+    const sourceLabel = source === "auto-download" ? "Auto Download" : "Profile Download";
+    const targetDir = path.resolve(approvalDir, sourceLabel, path.dirname(relativeSource));
+    const relativeTargetDir = path.relative(approvalDir, targetDir);
+    if (
+      relativeTargetDir === ".." ||
+      relativeTargetDir.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relativeTargetDir)
+    ) {
+      throw new Error("Downloaded video destination is outside the approval folder.");
+    }
+    await fs.mkdir(targetDir, { recursive: true });
+
+    const sourceHash = await hashFile(resolvedSource);
+    const parsedSource = path.parse(resolvedSource);
+    let targetVideo = path.join(targetDir, parsedSource.base);
+    let alreadyExists = false;
+    try {
+      if ((await hashFile(targetVideo)) === sourceHash) {
+        alreadyExists = true;
+      } else {
+        targetVideo = path.join(
+          targetDir,
+          `${parsedSource.name}-${sourceHash.slice(0, 8)}${parsedSource.ext}`
+        );
+        if ((await hashFile(targetVideo)) === sourceHash) {
+          alreadyExists = true;
+        } else {
+          throw new Error(`A different video already exists at ${targetVideo}.`);
+        }
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    if (!alreadyExists) {
+      await fs.copyFile(resolvedSource, targetVideo);
+    }
+
+    const targetStem = path.parse(targetVideo).name;
+    const captionPaths = [
+      ...getCaptionPaths(resolvedSource),
+      path.join(path.dirname(resolvedSource), "caption.txt"),
+    ];
+    for (const captionPath of captionPaths) {
+      try {
+        const stat = await fs.stat(captionPath);
+        if (!stat.isFile()) continue;
+        const captionName = path.basename(captionPath) === "caption.txt"
+          ? "caption.txt"
+          : `${targetStem}${path.extname(captionPath)}`;
+        await fs.copyFile(captionPath, path.join(targetDir, captionName));
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    }
+
+    return {
+      ok: true,
+      path: path.relative(approvalDir, targetVideo).split(path.sep).join("/"),
+      alreadyExists,
+    };
+  }
+
   async loadState() {
     try {
       const parsed = JSON.parse(await fs.readFile(STATE_FILE, "utf8"));
@@ -199,6 +296,37 @@ class ApprovalController {
             found.set(hash, platforms);
           } catch {
             // ignore unreadable files
+          }
+        }
+      }
+    }
+    return found;
+  }
+
+  async pendingPlatforms() {
+    const found = new Map();
+    const accounts = await getAllAccounts();
+    for (const account of accounts) {
+      const dirs = getAccountQueueDirs(account.id);
+      for (const platform of PLATFORMS) {
+        let entries;
+        try {
+          entries = await fs.readdir(dirs[platform].pending, { withFileTypes: true });
+        } catch (error) {
+          if (error.code === "ENOENT") continue;
+          throw error;
+        }
+        for (const entry of entries) {
+          if (!entry.isFile() || !VIDEO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+            continue;
+          }
+          try {
+            const hash = await hashFile(path.join(dirs[platform].pending, entry.name));
+            const platforms = found.get(hash) || [];
+            if (!platforms.includes(platform)) platforms.push(platform);
+            found.set(hash, platforms);
+          } catch (error) {
+            if (error.code !== "ENOENT") throw error;
           }
         }
       }
@@ -330,6 +458,7 @@ class ApprovalController {
     const dir = await this.ensureDir();
     const videos = await listVideosRecursive(dir);
     const state = await this.loadState();
+    const pendingPlatforms = await this.pendingPlatforms();
     const items = [];
     const seenHashes = new Set();
 
@@ -354,6 +483,7 @@ class ApprovalController {
         hash,
         posted: posted.length > 0,
         postedPlatforms: posted,
+        pendingPlatforms: pendingPlatforms.get(hash) || [],
         postedAt: record.postedAt || null,
         approvedPlatforms: Array.isArray(record.approvedPlatforms) ? record.approvedPlatforms : [],
         rejectedPlatforms: Array.isArray(record.rejectedPlatforms) ? record.rejectedPlatforms : [],
@@ -403,6 +533,17 @@ class ApprovalController {
     if (postedPlatforms.includes(platform)) {
       throw new Error(`Already posted to ${platform}.`);
     }
+    const active = await getActiveAccount();
+    const pendingDir = getAccountQueueDirs(active.id)[platform].pending;
+    try {
+      for (const queuedVideo of await listQueueVideos(pendingDir)) {
+        if ((await hashFile(queuedVideo)) === hash) {
+          throw new Error(`Already queued for ${platform}.`);
+        }
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
     record.name = path.basename(source);
     record.approvedPlatforms = approvedPlatforms.includes(platform)
       ? approvedPlatforms
@@ -412,8 +553,6 @@ class ApprovalController {
     state.videos[hash] = record;
     await this.saveState(state);
 
-    const active = await getActiveAccount();
-    const pendingDir = getAccountQueueDirs(active.id)[platform].pending;
     await fs.mkdir(pendingDir, { recursive: true });
 
     const copied = [];

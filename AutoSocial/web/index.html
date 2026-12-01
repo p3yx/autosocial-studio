@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AutoSocial Studio</title>
-  <link rel="stylesheet" href="style.css?v=37" />
+  <link rel="stylesheet" href="style.css?v=38" />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet">
@@ -876,8 +876,7 @@
                 class="ph ph-download-simple"></i></div>
             <div>
               <h2 style="margin:0;">Auto Download</h2>
-              <span style="color:var(--text-muted); font-size:13px;">Watch a TikTok channel and automatically
-                download new videos into per-video folders</span>
+              <span style="color:var(--text-muted); font-size:13px;">Download new videos to the Approval page so you can choose a platform before posting</span>
             </div>
           </div>
           <div style="display:flex; gap:8px;">
@@ -925,6 +924,9 @@
                 <label>Maximum Views (0 = tanpa batas)</label>
                 <input type="number" id="adMaxViews" class="control-input" min="0" value="0">
               </div>
+              <div class="form-group ad-approval-note">
+                <small class="text-muted">Auto Download and Profile Downloader results are saved to Approval. Review each video there and select its target platform before approving.</small>
+              </div>
             </div>
             <button id="adSaveSettingsBtn" class="control-btn-small primary" style="margin-top:8px;"><i
                 class="ph ph-floppy-disk"></i> Save Settings</button>
@@ -941,8 +943,9 @@
       <section id="view-profile-download" class="view-section">
         <div class="view-header">
           <h1>Profile Downloader</h1>
-          <p>Scrape specific TikTok channels and filter by view count. Videos will be saved to <code
-              style="padding: 2px 4px; background: rgba(255,255,255,0.1); border-radius: 4px;">autodownload/profile_downloads/</code>.
+          <p>Scrape specific TikTok channels and filter by view count. Originals stay in <code
+              style="padding: 2px 4px; background: rgba(255,255,255,0.1); border-radius: 4px;">autodownload/profile_downloads/</code>;
+            completed videos are also added to Approval so you can select a platform before posting.
           </p>
         </div>
 
@@ -991,7 +994,7 @@
       </section>
     </main>
   </div>
-  <script src="app.js?v=37"></script>
+  <script src="app.js?v=38"></script>
 </body>
 
 </html>

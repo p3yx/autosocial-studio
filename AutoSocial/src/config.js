@@ -129,9 +129,6 @@ const config = {
     interval: Number(process.env.WATCH_INTERVAL || 10),
     maxVideos: Number(process.env.WATCH_MAX_VIDEOS || 5),
     minViews: Number(process.env.WATCH_MIN_VIEWS || 0),
-    platforms: (process.env.AUTO_POST_PLATFORMS || "tiktok")
-      .split(",")
-      .map((p) => p.trim().toLowerCase()),
   },
 };
 

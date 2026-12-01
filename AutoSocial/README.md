@@ -102,8 +102,12 @@ Common settings:
 - `DEFAULT_CAPTION`
 - `UNIQUIFY_LOGO_IMAGE`
 - `WATCH_CHANNEL`, `WATCH_INTERVAL`, `WATCH_MAX_VIDEOS`, `WATCH_MIN_VIEWS`
-- `AUTO_POST_PLATFORMS`
 - `DASHBOARD_HOST`, `DASHBOARD_PORT`
+
+Auto Download and Profile Downloader save completed videos to the Approval
+folder. Review each video in the Approval view, select a platform, then approve
+it to add it to that platform's posting queue. Starting Auto Download also
+imports its previously downloaded videos into Approval.
 
 Hashtag captions in `.env` should be quoted:
 

@@ -1,7 +1,7 @@
 const fs = require("fs/promises");
 const path = require("path");
 const { config } = require("./config");
-const { getNextQueuedItem, getCaptionPaths } = require("./queue");
+const { getNextQueuedItem, getQueuedItem, getCaptionPaths } = require("./queue");
 const { uploadVideo } = require("./tiktok-uploader");
 const { ensureDirectories, fileExists, moveWithTimestamp } = require("./fs-utils");
 
@@ -57,15 +57,21 @@ async function postSingleVideo({ videoPath, caption, source, postedDir, failedDi
   };
 }
 
-async function postNextFromQueue({ source, queueDir, postedDir, failedDir, accountId } = {}) {
+async function postNextFromQueue({ source, queueDir, postedDir, failedDir, accountId, videoPath } = {}) {
   const queue = queueDir || config.queueDir;
   const posted = postedDir || config.postedDir;
   const failed = failedDir || config.failedDir;
   await ensureDirectories([queue, posted, failed]);
 
-  const nextItem = await getNextQueuedItem(queue);
+  const nextItem = videoPath
+    ? await getQueuedItem(queue, videoPath)
+    : await getNextQueuedItem(queue);
   if (!nextItem) {
-    return { ok: true, skipped: true, reason: "Queue is empty." };
+    return {
+      ok: true,
+      skipped: true,
+      reason: videoPath ? "Selected video is no longer in the queue." : "Queue is empty.",
+    };
   }
 
   return postSingleVideo({ ...nextItem, source, postedDir: posted, failedDir: failed, accountId });

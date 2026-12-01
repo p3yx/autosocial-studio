@@ -3,7 +3,8 @@
  *
  * Wraps autodownload/watcher.js logic into a dashboard-manageable controller.
  * Supports start/stop, live logs, and runtime configuration of channel,
- * interval, and max-videos. State is persisted to autodownload-state.json.
+ * interval, max-videos, and view filters.
+ * State is persisted to autodownload-state.json.
  */
 
 const fs = require("fs/promises");
@@ -11,7 +12,8 @@ const fsSync = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
 const { config } = require("./config");
-const { getActiveAccount, getAccountQueueDirs, ensureAccountDirs } = require("./account-manager");
+const { getActiveAccount, ensureAccountDirs } = require("./account-manager");
+const { extractYtDlpVideoPaths } = require("./download-utils");
 
 function nowIso() {
     return new Date().toISOString();
@@ -66,13 +68,12 @@ async function writeReferenceCaption(videoPath) {
 }
 
 class AutoDownloadController {
-    constructor() {
+    constructor({ saveToApproval } = {}) {
         this.channel = config.autoDownload.channel || "";
         this.interval = config.autoDownload.interval || 10;
         this.maxVideos = config.autoDownload.maxVideos || 5;
         this.minViews = config.autoDownload.minViews || 0;
         this.maxViews = config.autoDownload.maxViews || 0;
-        this.platforms = config.autoDownload.platforms || ["tiktok"];
         this.accountId = "default";
         this.running = false;
         this.isDownloading = false;
@@ -80,6 +81,9 @@ class AutoDownloadController {
         this.totalDownloaded = 0;
         this.logs = [];
         this._timer = null;
+        this.saveToApproval = saveToApproval;
+        this._approvalQueue = Promise.resolve();
+        this._backfillPromise = Promise.resolve();
 
         this.baseDir = path.resolve(config.projectRoot, "autodownload");
         const bundled = path.join(this.baseDir, "yt-dlp.exe");
@@ -110,9 +114,6 @@ class AutoDownloadController {
             if (state.maxVideos) this.maxVideos = state.maxVideos;
             if (state.minViews !== undefined) this.minViews = state.minViews;
             if (state.maxViews !== undefined) this.maxViews = Number(state.maxViews) || 0;
-            if (Array.isArray(state.platforms) && state.platforms.length) {
-                this.platforms = state.platforms;
-            }
             if (state.accountId) {
                 this.accountId = state.accountId;
             }
@@ -135,7 +136,6 @@ class AutoDownloadController {
                         maxVideos: this.maxVideos,
                         minViews: this.minViews,
                         maxViews: this.maxViews,
-                        platforms: this.platforms,
                         accountId: this.accountId,
                         running: this.running,
                     },
@@ -145,6 +145,7 @@ class AutoDownloadController {
             );
         } catch (err) {
             this.log(`Failed to save state: ${err.message}`, "error");
+            throw err;
         }
     }
 
@@ -160,7 +161,7 @@ class AutoDownloadController {
         }
     }
 
-    async configure({ channel, interval, maxVideos, minViews, maxViews, platforms, accountId }) {
+    async configure({ channel, interval, maxVideos, minViews, maxViews, accountId }) {
         if (channel !== undefined) this.channel = String(channel).trim();
         if (interval !== undefined) {
             const n = parseInt(interval, 10);
@@ -185,21 +186,22 @@ class AutoDownloadController {
             }
             this.maxViews = n;
         }
-        if (platforms !== undefined && Array.isArray(platforms)) {
-            this.platforms = platforms;
-        }
         if (accountId !== undefined && String(accountId).trim()) {
             this.accountId = String(accountId).trim();
         }
 
         await this._saveState();
         this.log(
-            `Configuration updated - channel: ${this.channel}, interval: ${this.interval}m, max: ${this.maxVideos}, views: ${this.minViews}-${this.maxViews || "unlimited"}, account: ${this.accountId}`
+            `Configuration updated - channel: ${this.channel}, interval: ${this.interval}m, max: ${this.maxVideos}, views: ${this.minViews}-${this.maxViews || "unlimited"}, destination: Approval, account: ${this.accountId}`
         );
 
-        if (this.running) {
+        const wasRunning = this.running;
+        if (wasRunning) {
             this.stop();
             await this.start({ accountId: this.accountId });
+        }
+        if (!wasRunning) {
+            this._scheduleExistingDownloads();
         }
         return { ok: true };
     }
@@ -224,11 +226,11 @@ class AutoDownloadController {
         await this._saveState();
         ensureDir(this.downloadsDir);
 
-        const platformList = this.platforms.map((p) => p.toUpperCase()).join(", ");
         this.log(
-            `Watcher started - channel: ${this._channelUrl()}, every ${this.interval}m, posting to: ${platformList}, account: ${this.accountId}`
+            `Watcher started - channel: ${this._channelUrl()}, every ${this.interval}m, downloads will be saved to Approval, account: ${this.accountId}`
         );
 
+        this._scheduleExistingDownloads();
         this._poll();
         this._timer = setInterval(() => this._poll(), this.interval * 60 * 1000);
 
@@ -245,15 +247,6 @@ class AutoDownloadController {
         );
         this.log("Watcher stopped.");
         return { ok: true, alreadyStopped: false };
-    }
-
-    _getPlatformQueueMap() {
-        const queueDirs = getAccountQueueDirs(this.accountId || "default");
-        return {
-            tiktok: queueDirs.tiktok.pending,
-            instagram: queueDirs.instagram.pending,
-            youtube: queueDirs.youtube.pending,
-        };
     }
 
     _channelUrl() {
@@ -279,6 +272,7 @@ class AutoDownloadController {
                     } catch (err) {
                         this.log(`  Could not write reference caption: ${err.message}`, "error");
                     }
+                    await this._enqueueApproval(filePath);
                 }
                 this.totalDownloaded += newFiles.length;
                 this.log(`${newFiles.length} new video(s) downloaded into per-video folders.`);
@@ -342,64 +336,72 @@ class AutoDownloadController {
                     return resolve([]);
                 }
 
-                const downloaded = [];
-                if (stdout) {
-                    const destMatches = stdout.matchAll(/\[download\] Destination: (.+)/g);
-                    for (const match of destMatches) downloaded.push(match[1].trim());
-                    const mergeMatches = stdout.matchAll(/\[Merger\] Merging formats into "(.+)"/g);
-                    for (const match of mergeMatches) downloaded.push(match[1].trim());
-                }
-
-                resolve(downloaded);
+                resolve(extractYtDlpVideoPaths(stdout));
             });
         });
     }
 
-    async _distributeToQueues(videoPath) {
-        const filename = path.basename(videoPath);
-        const parsed = path.parse(videoPath);
-
-        const VIDEO_EXTS = new Set([".mp4", ".mov", ".webm", ".avi", ".mkv"]);
-        if (!VIDEO_EXTS.has(parsed.ext.toLowerCase())) {
-            this.log(`  Skipping non-video file distribution: ${filename}`);
-            return;
+    async _saveToApproval(videoPath) {
+        if (typeof this.saveToApproval !== "function") {
+            throw new Error("Approval folder integration is not configured.");
         }
+        const result = await this.saveToApproval({
+            videoPath,
+            source: "auto-download",
+            sourceRoot: this.downloadsDir,
+        });
+        this.log(
+            `${result.alreadyExists ? "Already in" : "Saved to"} Approval: ${result.path}`
+        );
+    }
 
-        const descriptionPath = path.join(parsed.dir, `${parsed.name}.description`);
-        let captionText = "";
+    async _listDownloadedVideos(directory = this.downloadsDir) {
+        let entries;
         try {
-            captionText = await fs.readFile(descriptionPath, "utf-8");
-            captionText = captionText.trim();
-            if (captionText) {
-                this.log(`  Found original caption (${captionText.length} chars)`);
-            }
-        } catch {
-            // No description file - upload time will fall back to DEFAULT_CAPTION.
+            entries = await fs.readdir(directory, { withFileTypes: true });
+        } catch (error) {
+            if (error.code === "ENOENT") return [];
+            throw error;
         }
 
-        const platformQueues = this._getPlatformQueueMap();
-
-        for (const platform of this.platforms) {
-            const queueDir = platformQueues[platform];
-            if (!queueDir) {
-                this.log(`  Unknown platform "${platform}", skipping.`);
-                continue;
+        const videos = [];
+        for (const entry of entries) {
+            const entryPath = path.join(directory, entry.name);
+            if (entry.isDirectory()) {
+                videos.push(...await this._listDownloadedVideos(entryPath));
+            } else if (
+                entry.isFile() &&
+                [".mp4", ".mov", ".webm", ".avi", ".mkv"].includes(
+                    path.extname(entry.name).toLowerCase()
+                )
+            ) {
+                videos.push(entryPath);
             }
+        }
+        return videos.sort((a, b) => a.localeCompare(b));
+    }
 
-            ensureDir(queueDir);
-            const dest = path.join(queueDir, filename);
+    _enqueueApproval(videoPath) {
+        const task = this._approvalQueue.then(() => this._saveToApproval(videoPath));
+        this._approvalQueue = task.catch((error) => {
+            this.log(`Failed to save downloaded video ${path.basename(videoPath)} to Approval: ${error.message}`, "error");
+        });
+        return task;
+    }
 
-            try {
-                await fs.copyFile(videoPath, dest);
-                if (captionText) {
-                    const captionDest = path.join(queueDir, `${parsed.name}.txt`);
-                    await fs.writeFile(captionDest, captionText, "utf-8");
+    _scheduleExistingDownloads() {
+        this._backfillPromise = this._listDownloadedVideos()
+            .then(async (videos) => {
+                if (videos.length === 0) return;
+                this.log(`Importing ${videos.length} previously downloaded video(s) into Approval.`);
+                for (const videoPath of videos) {
+                    await this._enqueueApproval(videoPath);
                 }
-                this.log(`  Queued for ${platform.toUpperCase()} -> ${path.basename(dest)} (account: ${this.accountId})`);
-            } catch (err) {
-                this.log(`  Failed to queue for ${platform}: ${err.message}`, "error");
-            }
-        }
+            })
+            .catch((error) => {
+                this.log(`Could not process existing downloads: ${error.message}`, "error");
+            });
+        return this._backfillPromise;
     }
 
     _countDownloadedVideos() {
@@ -425,7 +427,6 @@ class AutoDownloadController {
             maxVideos: this.maxVideos,
             minViews: this.minViews,
             maxViews: this.maxViews,
-            platforms: this.platforms,
             accountId: this.accountId,
             lastCheckAt: this.lastCheckAt,
             totalDownloaded: this._countDownloadedVideos(),

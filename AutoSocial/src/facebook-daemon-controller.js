@@ -165,7 +165,7 @@ class FacebookDaemonController {
     }
   }
 
-  async runOnce(source = "manual") {
+  async runOnce(source = "manual", videoPath) {
     if (this.isPosting) {
       return { ok: false, skipped: true, reason: "A Facebook post is already in progress." };
     }
@@ -181,6 +181,7 @@ class FacebookDaemonController {
         postedDir: this.postedDir,
         failedDir: this.failedDir,
         accountId: this.accountId,
+        videoPath,
       });
       this.lastResult = result;
 

@@ -62,8 +62,43 @@ async function getNextQueuedItem(queueDir) {
   };
 }
 
+async function getQueuedItem(queueDir, videoPath) {
+  const dir = path.resolve(queueDir || config.queueDir);
+  const resolvedVideoPath = path.resolve(videoPath);
+  const relativePath = path.relative(dir, resolvedVideoPath);
+  if (
+    !relativePath ||
+    relativePath.startsWith("..") ||
+    path.isAbsolute(relativePath) ||
+    path.dirname(relativePath) !== "."
+  ) {
+    throw new Error("Selected video must be directly inside its platform queue.");
+  }
+
+  let stats;
+  try {
+    stats = await fs.stat(resolvedVideoPath);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+  if (
+    !stats.isFile() ||
+    !VIDEO_EXTENSIONS.has(path.extname(resolvedVideoPath).toLowerCase())
+  ) {
+    return null;
+  }
+
+  return {
+    videoPath: resolvedVideoPath,
+    caption: await readCaption(resolvedVideoPath),
+    captionPaths: getCaptionPaths(resolvedVideoPath),
+  };
+}
+
 module.exports = {
   getNextQueuedItem,
+  getQueuedItem,
   getCaptionPaths,
   readCaption,
   listQueueVideos,

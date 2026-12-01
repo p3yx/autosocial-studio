@@ -53,7 +53,6 @@ Important settings:
 - `CRON_EXPRESSION`, `INSTAGRAM_CRON_EXPRESSION`, `YOUTUBE_CRON_EXPRESSION`
 - `DEFAULT_CAPTION`
 - `WATCH_CHANNEL`, `WATCH_INTERVAL`, `WATCH_MAX_VIDEOS`, `WATCH_MIN_VIEWS`
-- `AUTO_POST_PLATFORMS`
 - `HEADLESS`
 - `AUTO_ADD_SOUND`
 - `RANDOM_QUEUE_ORDER`
@@ -151,12 +150,14 @@ app restart. Start them again from the dashboard.
 
 ### Auto Download
 
-The auto-download watcher polls a TikTok channel through yt-dlp, downloads new
-videos, and copies them into pending queues for selected platforms.
+The dashboard-managed auto-download watcher polls a TikTok channel through
+yt-dlp and saves completed videos to the Approval folder. Starting the watcher
+also imports its previously downloaded videos into Approval.
 
-Dashboard-managed watcher: use the `Auto Download` view.
+Choose each video's destination platform in the Approval view and approve it
+to add it to the selected account's posting queue.
 
-Standalone watcher:
+The standalone watcher uses the same Approval folder workflow:
 
 ```bash
 npm run autodownload
@@ -164,9 +165,9 @@ npm run autodownload
 
 ### Profile Downloader
 
-The profile downloader saves videos into `autodownload/profile_downloads`
-without auto-queueing them. It can scan channels, filter by views, and collect
-slideshow/image assets where available.
+The profile downloader keeps its originals in `autodownload/profile_downloads`
+and also copies completed videos to Approval. It can scan channels, filter by
+views, and collect slideshow/image assets where available.
 
 ### Video Uniquifier
 
@@ -215,7 +216,6 @@ npm run autodownload
 | `WATCH_INTERVAL` | `10` | Minutes between auto-download checks |
 | `WATCH_MAX_VIDEOS` | `5` | Number of recent videos checked per poll |
 | `WATCH_MIN_VIEWS` | `0` | Minimum views filter for downloader flows |
-| `AUTO_POST_PLATFORMS` | `tiktok,instagram,youtube` | Platforms that receive copied downloads |
 | `UNIQUIFY_INPUT_DIR` | `queue/uniquify-input` | Default dashboard input folder for uniquifier |
 | `UNIQUIFY_OUTPUT_DIR` | `queue/uniquify-output` | Default dashboard output folder for uniquifier |
 | `UNIQUIFY_LOGO_IMAGE` | empty | Optional default logo image used by uniquifier |

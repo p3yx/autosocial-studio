@@ -1661,6 +1661,9 @@ const UI = {
                 if (postedPlatforms.includes(p)) {
                   state = "posted";
                   cls = "ok";
+                } else if ((item.pendingPlatforms || []).includes(p)) {
+                  state = "in queue";
+                  cls = "warn";
                 } else if ((item.rejectedPlatforms || []).includes(p)) {
                   state = "rejected";
                   cls = "bad";
@@ -2589,13 +2592,16 @@ const UI = {
 
   async handleAutoDownloadSave() {
     try {
-      await API.post("/api/autodownload/configure", {
+      const result = await API.post("/api/autodownload/configure", {
         channel: this.els.adChannel?.value || '',
         interval: parseInt(this.els.adInterval?.value, 10) || 10,
         maxVideos: parseInt(this.els.adMaxVideos?.value, 10) || 5,
         minViews: parseInt(this.els.adMinViews?.value, 10) || 0,
         maxViews: parseInt(this.els.adMaxViews?.value, 10) || 0,
       });
+      if (!result?.ok) {
+        throw new Error(result?.error || "The server did not confirm the saved settings.");
+      }
       if (this.els.adSaveSettingsBtn) {
         this.els.adSaveSettingsBtn.innerHTML = '<i class="ph ph-check"></i> Saved!';
         setTimeout(() => {

@@ -161,7 +161,7 @@ class YouTubeDaemonController {
     }
   }
 
-  async runOnce(source = "manual") {
+  async runOnce(source = "manual", videoPath) {
     if (this.isPosting) {
       return { ok: false, skipped: true, reason: "A YouTube post is already in progress." };
     }
@@ -177,6 +177,7 @@ class YouTubeDaemonController {
         postedDir: this.postedDir,
         failedDir: this.failedDir,
         accountId: this.accountId,
+        videoPath,
       });
       this.lastResult = result;
 

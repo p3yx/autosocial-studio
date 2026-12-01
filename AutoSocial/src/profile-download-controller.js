@@ -2,8 +2,8 @@
  * ProfileDownloadController
  *
  * One-off downloader allowing the user to scrape a specific TikTok channel
- * with filters (like min-views), saving it explicitly to autodownload/profile_downloads/
- * to prevent auto-queue insertion.
+ * with filters (like min-views), preserving originals in autodownload/profile_downloads/
+ * and copying completed videos to the Approval folder.
  */
 
 const fsSync = require("fs");
@@ -11,6 +11,7 @@ const path = require("path");
 const { execFile } = require("child_process");
 const { config } = require("./config");
 const { enrichRecentSlideshowDownloads } = require("./tiktok-slideshow-downloader");
+const { extractYtDlpVideoPaths } = require("./download-utils");
 
 function nowIso() {
     return new Date().toISOString();
@@ -21,9 +22,10 @@ function ensureDir(dir) {
 }
 
 class ProfileDownloadController {
-    constructor() {
+    constructor({ saveToApproval } = {}) {
         this.running = false;
         this.logs = [];
+        this.saveToApproval = saveToApproval;
 
         this.baseDir = path.resolve(config.projectRoot, "autodownload");
         const bundled = path.join(this.baseDir, "yt-dlp.exe");
@@ -122,16 +124,7 @@ class ProfileDownloadController {
                     const lines = stderr.trim().split("\n").filter(Boolean);
                     lines.forEach((line) => this.log(`  yt-dlp: ${line}`));
                 }
-                if (err) {
-                    if (err.code === 101) {
-                        this.log("Search criteria likely returned no videos.");
-                        return resolve();
-                    }
-                    this.log(`yt-dlp error: ${err.message}`, "error");
-                    return resolve();
-                }
-
-                if (!scanOnly) {
+                if (!scanOnly && !err) {
                     try {
                         const summary = await enrichRecentSlideshowDownloads(
                             this.downloadsDir,
@@ -149,9 +142,57 @@ class ProfileDownloadController {
                     }
                 }
 
+                if (!scanOnly) {
+                    await this._saveDownloadedVideos(extractYtDlpVideoPaths(stdout));
+                }
+
+                if (err) {
+                    if (err.code === 101) {
+                        this.log("Search criteria likely returned no videos.");
+                    } else {
+                        this.log(`yt-dlp error: ${err.message}`, "error");
+                    }
+                }
+
                 resolve();
             });
         });
+    }
+
+    async _saveDownloadedVideos(videoPaths) {
+        if (typeof this.saveToApproval !== "function") {
+            if (videoPaths.length) {
+                this.log("Approval folder integration is not configured.", "error");
+            }
+            return;
+        }
+
+        for (const videoPath of videoPaths) {
+            let isFile = false;
+            try {
+                isFile = fsSync.statSync(videoPath).isFile();
+            } catch {
+                continue;
+            }
+            if (!isFile) {
+                continue;
+            }
+            try {
+                const result = await this.saveToApproval({
+                    videoPath,
+                    source: "profile-download",
+                    sourceRoot: this.downloadsDir,
+                });
+                this.log(
+                    `${result.alreadyExists ? "Already in" : "Saved to"} Approval: ${result.path}`
+                );
+            } catch (error) {
+                this.log(
+                    `Could not save ${path.basename(videoPath)} to Approval: ${error.message}`,
+                    "error"
+                );
+            }
+        }
     }
 
     getStatus() {

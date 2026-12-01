@@ -169,7 +169,7 @@ class DaemonController {
     }
   }
 
-  async runOnce(source = "manual") {
+  async runOnce(source = "manual", videoPath) {
     if (this.isPosting) {
       return {
         ok: false,
@@ -189,6 +189,7 @@ class DaemonController {
         postedDir: this.postedDir,
         failedDir: this.failedDir,
         accountId: this.accountId,
+        videoPath,
       });
       this.lastResult = result;
 

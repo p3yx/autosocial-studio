@@ -161,7 +161,7 @@ class InstagramDaemonController {
     }
   }
 
-  async runOnce(source = "manual") {
+  async runOnce(source = "manual", videoPath) {
     if (this.isPosting) {
       return { ok: false, skipped: true, reason: "An Instagram post is already in progress." };
     }
@@ -177,6 +177,7 @@ class InstagramDaemonController {
         postedDir: this.postedDir,
         failedDir: this.failedDir,
         accountId: this.accountId,
+        videoPath,
       });
       this.lastResult = result;
 

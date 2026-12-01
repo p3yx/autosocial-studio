@@ -4,7 +4,7 @@ const fs = require("fs/promises");
 const os = require("os");
 const path = require("path");
 
-const { getNextQueuedItem, listQueueVideos } = require("../src/queue");
+const { getNextQueuedItem, getQueuedItem, listQueueVideos } = require("../src/queue");
 
 async function makeTempDir() {
   return fs.mkdtemp(path.join(os.tmpdir(), "autosocial-queue-"));
@@ -38,5 +38,22 @@ test("getNextQueuedItem reads .description before .txt sidecars", async () => {
   assert.deepEqual(
     item.captionPaths.map((filePath) => path.basename(filePath)),
     ["clip.description", "clip.txt"]
+  );
+});
+
+test("getQueuedItem resolves the requested queue video instead of the next item", async () => {
+  const dir = await makeTempDir();
+  await fs.writeFile(path.join(dir, "a.mp4"), "");
+  const requestedVideo = path.join(dir, "z.mp4");
+  await fs.writeFile(requestedVideo, "");
+  await fs.writeFile(path.join(dir, "z.txt"), "requested caption");
+
+  const item = await getQueuedItem(dir, requestedVideo);
+
+  assert.equal(item.videoPath, requestedVideo);
+  assert.equal(item.caption, "requested caption");
+  await assert.rejects(
+    getQueuedItem(dir, path.join(path.dirname(dir), "outside.mp4")),
+    /directly inside its platform queue/
   );
 });

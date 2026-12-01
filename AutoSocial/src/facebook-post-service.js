@@ -2,6 +2,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const { config } = require("./config");
 const { getNextQueuedItem, getCaptionPaths } = require("./facebook-queue");
+const { getQueuedItem } = require("./queue");
 const { uploadVideo } = require("./facebook-uploader");
 const { ensureDirectories, fileExists, moveWithTimestamp } = require("./fs-utils");
 
@@ -57,15 +58,21 @@ async function postSingleVideo({ videoPath, caption, postedDir, failedDir, accou
   };
 }
 
-async function postNextFromQueue({ source, queueDir, postedDir, failedDir, accountId } = {}) {
+async function postNextFromQueue({ source, queueDir, postedDir, failedDir, accountId, videoPath } = {}) {
   const queue = queueDir || config.facebookQueueDir;
   const posted = postedDir || config.facebookPostedDir;
   const failed = failedDir || config.facebookFailedDir;
   await ensureDirectories([queue, posted, failed]);
 
-  const nextItem = await getNextQueuedItem(queue);
+  const nextItem = videoPath
+    ? await getQueuedItem(queue, videoPath)
+    : await getNextQueuedItem(queue);
   if (!nextItem) {
-    return { ok: true, skipped: true, reason: "Facebook queue is empty." };
+    return {
+      ok: true,
+      skipped: true,
+      reason: videoPath ? "Selected video is no longer in the queue." : "Facebook queue is empty.",
+    };
   }
 
   return postSingleVideo({ ...nextItem, postedDir: posted, failedDir: failed, accountId });

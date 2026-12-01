@@ -145,9 +145,10 @@ async function createServer() {
 
   const app = express();
   const uniquifier = new UniquifierController();
-  const autoDownloader = new AutoDownloadController();
-  const profileDownloader = new ProfileDownloadController();
   const approval = new ApprovalController();
+  const saveToApproval = (options) => approval.saveDownloadedVideo(options.videoPath, options);
+  const autoDownloader = new AutoDownloadController({ saveToApproval });
+  const profileDownloader = new ProfileDownloadController({ saveToApproval });
 
   app.use(express.json());
   app.use(createDashboardRequestGuard());
