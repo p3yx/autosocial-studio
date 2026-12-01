@@ -3,7 +3,30 @@ const assert = require("node:assert/strict");
 
 const { _private } = require("../src/tiktok-uploader");
 
-const { getPublishCandidateScore, isLikelyPublishCandidateInfo } = _private;
+const {
+  getPublishCandidateScore,
+  isLikelyPublishCandidateInfo,
+  isTikTokUploadInProgress,
+  isTikTokUploadCancellationPrompt,
+} = _private;
+
+test("TikTok upload status recognizes active upload messages", () => {
+  assert.equal(isTikTokUploadInProgress("Uploading video 84%"), true);
+  assert.equal(isTikTokUploadInProgress("Sedang mengunggah video"), true);
+  assert.equal(
+    isTikTokUploadInProgress("49.72MB/113.93MB Duration: 1m2s 23 seconds left"),
+    true
+  );
+  assert.equal(isTikTokUploadInProgress("Upload complete"), false);
+});
+
+test("TikTok cancellation prompt is not treated as a dismissible overlay", () => {
+  assert.equal(
+    isTikTokUploadCancellationPrompt("Sure you want to cancel your upload?"),
+    true
+  );
+  assert.equal(isTikTokUploadCancellationPrompt("Continue editing your post"), false);
+});
 
 test("TikTok publish candidate rejects the Studio sidebar Posts item", () => {
   const candidate = {

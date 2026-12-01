@@ -11,6 +11,8 @@ const {
 
 let loginSessionContext = null;
 let loginSessionAccountId = null;
+const TIKTOK_UPLOAD_TIMEOUT_MS = 15 * 60 * 1000;
+const TIKTOK_UPLOAD_SETTLE_POLLS = 2;
 
 async function openPersistentContext(accountId) {
   const profileDir = await getPlatformProfileDir("tiktok", accountId);
@@ -741,11 +743,21 @@ async function clickFirstVisibleButton(page, nameRegex, timeout = 3000) {
   }
 }
 
+function isTikTokUploadCancellationPrompt(text) {
+  return /(?:cancel|discard).{0,50}\b(?:your\s+)?upload\b|\b(?:your\s+)?upload.{0,50}(?:cancel|discard)/i.test(
+    String(text || "")
+  );
+}
+
 async function dismissInterferingOverlays(page) {
-  await page
-    .getByRole("button", { name: uiLabels.pattern("tiktokCancel") })
-    .click({ timeout: 800 })
-    .catch(() => { });
+  const bodyText = await page
+    .locator("body")
+    .innerText()
+    .then((value) => value || "")
+    .catch(() => "");
+  if (isTikTokUploadCancellationPrompt(bodyText)) {
+    return;
+  }
 
   // TikTok Studio sometimes opens "content checks" and other hints dialogs
   // that block the publish button; dismiss/accept them before publishing.
@@ -753,7 +765,6 @@ async function dismissInterferingOverlays(page) {
     uiLabels.pattern("tiktokEnable"),
     uiLabels.pattern("tiktokContinue"),
     uiLabels.pattern("tiktokLater"),
-    uiLabels.pattern("tiktokClose"),
   ];
 
   for (let pass = 0; pass < 3; pass += 1) {
@@ -1152,8 +1163,109 @@ async function waitForPublishConfirmation(page, responseTracker) {
   }
 }
 
+function isTikTokUploadInProgress(text) {
+  const statusText = String(text || "");
+  const transferSizePattern =
+    /\b\d+(?:[.,]\d+)?\s*(?:KB|MB|GB)\s*\/\s*\d+(?:[.,]\d+)?\s*(?:KB|MB|GB)\b/i;
+  return (
+    uiLabels.pattern("tiktokUploading").test(statusText) ||
+    transferSizePattern.test(statusText)
+  );
+}
+
+async function hasTikTokUploadInProgress(page) {
+  return page.evaluate((uploadingPatternSource) => {
+    const activeUploadPattern = new RegExp(uploadingPatternSource, "i");
+    const transferSizePattern =
+      /\b\d+(?:[.,]\d+)?\s*(?:KB|MB|GB)\s*\/\s*\d+(?:[.,]\d+)?\s*(?:KB|MB|GB)\b/i;
+    const isVisible = (element) => {
+      const style = window.getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return (
+        style.visibility !== "hidden" &&
+        style.display !== "none" &&
+        rect.width > 0 &&
+        rect.height > 0
+      );
+    };
+    const statusSelectors =
+      "progress, [role='progressbar'], [role='status'], [aria-live], " +
+      "[class*='upload' i], [class*='progress' i]";
+    const statuses = Array.from(document.querySelectorAll(statusSelectors));
+    const pageText = document.body.innerText || "";
+
+    if (
+      activeUploadPattern.test(pageText) ||
+      transferSizePattern.test(pageText)
+    ) {
+      return true;
+    }
+
+    return statuses.some((element) => {
+      if (!isVisible(element)) return false;
+
+      let context = "";
+      let ancestor = element;
+      for (let depth = 0; ancestor && depth < 4; depth += 1) {
+        context += ` ${ancestor.innerText || ""} ${ancestor.getAttribute("aria-label") || ""} ` +
+          `${ancestor.getAttribute("aria-valuetext") || ""} ${ancestor.className || ""}`;
+        ancestor = ancestor.parentElement;
+      }
+
+      if (
+        activeUploadPattern.test(context) ||
+        transferSizePattern.test(context)
+      ) {
+        return true;
+      }
+
+      const progressValue = Number(
+        element.getAttribute("aria-valuenow") || element.value
+      );
+      const progressMaximum = Number(
+        element.getAttribute("aria-valuemax") || element.max || 100
+      );
+      return (
+        Number.isFinite(progressValue) &&
+        Number.isFinite(progressMaximum) &&
+        progressValue < progressMaximum &&
+        /upload/i.test(context)
+      );
+    });
+  }, uiLabels.pattern("tiktokUploading").source);
+}
+
 async function waitForUploadReady(page) {
-  await page.waitForTimeout(Math.max(config.postDelayMs, 5000));
+  const startedAt = Date.now();
+  const minimumWaitMs = Math.max(config.postDelayMs, 5000);
+  let uploadInProgressSeen = false;
+  let settledPolls = 0;
+
+  while (Date.now() - startedAt < TIKTOK_UPLOAD_TIMEOUT_MS) {
+    const uploadInProgress = await hasTikTokUploadInProgress(page);
+    if (uploadInProgress) {
+      uploadInProgressSeen = true;
+      settledPolls = 0;
+    } else if (uploadInProgressSeen) {
+      settledPolls += 1;
+    }
+
+    const minimumWaitPassed = Date.now() - startedAt >= minimumWaitMs;
+    const uploadSettled =
+      !uploadInProgressSeen || settledPolls >= TIKTOK_UPLOAD_SETTLE_POLLS;
+    if (minimumWaitPassed && uploadSettled) {
+      if (uploadInProgressSeen) {
+        console.log("TikTok video upload completed; continuing with post setup.");
+      }
+      return;
+    }
+
+    await page.waitForTimeout(1000);
+  }
+
+  throw new Error(
+    `TikTok video upload did not finish within ${Math.round(TIKTOK_UPLOAD_TIMEOUT_MS / 60000)} minutes.`
+  );
 }
 
 async function holdBrowserBeforeClose(page, holdMs, reason) {
@@ -1295,5 +1407,7 @@ module.exports = {
   _private: {
     getPublishCandidateScore,
     isLikelyPublishCandidateInfo,
+    isTikTokUploadInProgress,
+    isTikTokUploadCancellationPrompt,
   },
 };

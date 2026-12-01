@@ -69,6 +69,17 @@ const LABELS = {
   tiktokLater: ["later", "not now", "skip", "spater", "spaeter", "sp\u00e4ter"],
   tiktokClose: ["cancel", "close", "abbrechen", "schliessen", "schlie\u00dfen"],
   tiktokPublish: ["publish", "post", "ver\u00f6ffentlichen", "veroeffentlichen", "publicar", "publier", "pubblica"],
+  tiktokUploading: [
+    "uploading",
+    "upload in progress",
+    "video uploading",
+    "mengunggah",
+    "mengupload",
+    "sedang mengunggah",
+    "sedang mengupload",
+    "wird hochgeladen",
+    "hochladen l\u00e4uft",
+  ],
   tiktokPublished: [
     "published",
     "posted",
