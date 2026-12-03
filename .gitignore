@@ -25,6 +25,9 @@ login-request.json
 # Runtime Facebook page discovery cache
 AutoSocial/facebook-pages-cache.json
 
+# Boot / watchdog log
+autosocial-boot.log
+
 # OS / editor clutter
 Thumbs.db
 .DS_Store
